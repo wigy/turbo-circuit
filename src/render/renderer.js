@@ -5,10 +5,11 @@ import * as entities from './entities.js';
 import { drawHud } from './hud.js';
 
 /**
- * frame = { circuit: {width?, height?, surfaces, walls, bridges, gate, startLine}, gate: {open} }
- * The renderer only reads the frame. draw(frame, drawEntities) calls the optional
- * drawEntities(ctx) inside the world transform, after the static scene, so cars and
- * other dynamic entities share the same viewport.
+ * frame = { circuit, gate: {open}, cars, hazards, wrenches, helicopters, race, lap, position }
+ * (see frameFromRace). The renderer only reads the frame. Cars, hazards, wrenches,
+ * helicopters and the HUD are all drawn from the frame. The optional
+ * drawEntities(ctx) callback is an extra hook for custom drawing right after the
+ * static scene; it must not draw anything the frame already contains.
  */
 export function createRenderer(canvas, deps = {}) {
   const s = deps.scene || scene;

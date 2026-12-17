@@ -43,3 +43,18 @@ test('drawing does not mutate entities', () => {
   drawHazard(ctx, haz, 2); drawWrench(ctx, w); drawHelicopter(ctx, hc, 2);
   assert.deepEqual([ents, haz, w, hc], before);
 });
+
+test('falling car shrinks and fades as elapsed passes fallStart; hidden car is skipped', () => {
+  const car = { x: 1, y: 2, angle: 0, color: '#f00', state: 'falling', fallStart: 2 };
+  const scales = [];
+  for (const t of [2, 2.5, 3]) {
+    const { ctx, log } = fake();
+    drawCar(ctx, car, t);
+    scales.push(JSON.stringify(log.filter((l) => /scale|globalAlpha/.test(JSON.stringify(l)))));
+  }
+  assert.notEqual(scales[0], scales[1]);
+  assert.notEqual(scales[1], scales[2]);
+  const { ctx, log } = fake();
+  drawCar(ctx, { ...car, hidden: true }, 2);
+  assert.equal(log.length, 0);
+});

@@ -9,12 +9,14 @@ import { createDriver } from './ai/driver.js';
 import { KEY_SETS } from './input/keysets.js';
 import { steerTarget, stepSteering, stepThrottle } from './input/smoothing.js';
 import { startRecovery, updateRecovery, isRecovering } from './recovery.js';
-import { drawRecovery } from './recovery-render.js';
 import { GameStateMachine } from './core/state.js';
 import { Game } from './core/game.js';
 import { Screens } from './ui/screens.js';
 import { createStubModules } from './modules/stubs.js';
 import { createRenderer } from './render/renderer.js';
+import { frameFromRace } from './render/frame.js';
+import { helicopterPose } from './recovery-render.js';
+import { createRace, updateRace } from './race/race.js';
 import { createEmitter } from './core/events.js';
 import { bindAudio } from './audio/bindings.js';
 
@@ -26,8 +28,9 @@ const COLORS = ['#ff3b3b', '#3bb0ff', '#ffd23b', '#46d36a'];
 const screen = { W: circuit.width, H: circuit.height };
 const track = { centerline: circuit.racingLine, bridges: [], obstacles: [], gate: null };
 
+const race = createRace({ raceNumber: 1, circuit, humans: [{ slot: 0, playerId: 'p1' }] });
 const cars = circuit.grid.slice(0, 4).map((g, i) => {
-  const car = createCar({ id: `car${i}`, x: g.x, y: g.y, heading: g.heading });
+  const car = createCar({ id: race.cars[i].carId, x: g.x, y: g.y, heading: g.heading });
   car.color = COLORS[i];
   car.angle = g.heading;
   car.human = i === 0;
@@ -79,6 +82,7 @@ function sceneUpdate(dt) {
       car.input = car.driver.update(car, dt, { obstacles: [] });
     }
   }
+  updateRace(race, dt, Object.fromEntries(cars.map((c) => [c.id, { x: c.x, y: c.y }])));
   const inputs = Object.fromEntries(cars.map((c) => [c.id, c.input]));
   const events = stepCars({ cars, inputs, world, dt });
   for (const ev of events) {
@@ -93,31 +97,14 @@ function sceneUpdate(dt) {
   }
 }
 
-function drawCar(car) {
-  ctx.save();
-  ctx.translate(car.x, car.y);
-  ctx.rotate(car.heading);
-  ctx.fillStyle = car.color;
-  ctx.fillRect(-12, -7, 24, 14);
-  ctx.fillStyle = '#111';
-  ctx.fillRect(2, -5, 6, 10);
-  ctx.restore();
-}
-
-// Static scene first (renderer clears and sets the shared viewport transform),
-// then the dynamic entities on top in the same transform.
+// The renderer draws the static scene, then cars, helicopters and the HUD from the frame.
 const renderer = createRenderer(canvas);
 addEventListener('resize', () => renderer.resize());
-const frame = { circuit, gate: { open: false } };
-
-function drawEntities(c) {
-  // The normal sprite is hidden while destroyed or recovering; drawRecovery shows wreck/new car.
-  for (const car of cars) if (car.state === 'running' && !isRecovering(car)) drawCar(car);
-  for (const car of cars) drawRecovery(c, car, clock);
-}
 
 function sceneRender() {
-  renderer.draw(frame, drawEntities);
+  renderer.draw(frameFromRace({
+    circuit, race, cars, gateOpen: false, elapsed: clock, helicopterPose,
+  }));
 }
 
 // The game core drives menu/results/shop screens; the track scene (cars and

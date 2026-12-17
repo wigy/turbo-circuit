@@ -2,6 +2,7 @@ import { theme } from './theme.js';
 
 const CAR_W = 26;
 const CAR_H = 14;
+const FALL_DURATION = 1;
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -19,6 +20,7 @@ function roundRect(ctx, x, y, w, h, r) {
 
 /** elapsed (seconds) drives all animation; entities are never modified. */
 export function drawCar(ctx, car, elapsed = 0) {
+  if (car.hidden) return; // carried by a helicopter
   ctx.save();
   ctx.translate(car.x, car.y);
   ctx.rotate(car.angle || 0);
@@ -36,8 +38,10 @@ export function drawCar(ctx, car, elapsed = 0) {
     return;
   }
   if (car.state === 'falling') {
-    const k = 0.5 + 0.5 * Math.abs(Math.sin(elapsed * 3));
-    ctx.globalAlpha = 0.6 * k;
+    // Progress from the fall start time (seconds of race.elapsed) over FALL_DURATION.
+    const p = Math.min(1, Math.max(0, (elapsed - (car.fallStart ?? elapsed)) / FALL_DURATION));
+    const k = 1 - 0.8 * p;
+    ctx.globalAlpha = 1 - p;
     ctx.scale(k, k);
   }
   ctx.fillStyle = car.color || theme.computerColors[0];

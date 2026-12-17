@@ -1,4 +1,6 @@
 import { STATES } from './state.js';
+import { createShop, handleKey as shopKey, tick as shopTick, isDone as shopDone } from '../../js/shop.js';
+import { KEY_SETS } from '../input/keysets.js';
 
 const CONFIRM_KEYS = ['Enter', ' ', 'Space'];
 const PLAYER_KEYS = { 1: 1, 2: 2, 3: 3 };
@@ -10,9 +12,14 @@ export class Game {
     this.modules = modules;
     this.screens = screens;
     this.onFinish = this.onFinish.bind(this);
+    this.shop = null;
     machine.onChange((state) => {
+      this.shop = state === STATES.SHOP ? createShop(this.machine.upgrades, this.machine.roster.activeIds()) : null;
       this.modules.audio.onStateChange(state);
-      if (this.screens) this.screens.onStateChange(this.snapshot());
+      if (this.screens) {
+        this.screens.onStateChange(this.snapshot());
+        if (this.shop && this.screens.onShopChange) this.screens.onShopChange(this.shop);
+      }
     });
     if (this.screens) this.screens.onStateChange(this.snapshot());
   }
@@ -26,6 +33,11 @@ export class Game {
   }
 
   update(dt) {
+    if (this.machine.state === STATES.SHOP && this.shop) {
+      shopTick(this.shop, dt);
+      this._afterShopChange();
+      return;
+    }
     if (this.machine.state !== STATES.RACE) return;
     this.modules.input.poll();
     this.modules.race.update(dt);
@@ -45,6 +57,25 @@ export class Game {
     this.modules.race.startRace(descriptor, this.onFinish);
   }
 
+  _afterShopChange() {
+    if (this.screens && this.screens.onShopChange) this.screens.onShopChange(this.shop);
+    if (this.shop && shopDone(this.shop)) this._startRace(this.machine.finishShop());
+  }
+
+  /** Physical key code (KeyboardEvent.code); drives the shop with each player's Driver Input keys. */
+  handleCode(code) {
+    if (this.machine.state !== STATES.SHOP || !this.shop) return;
+    for (const panel of this.shop.panels) {
+      const keys = KEY_SETS[panel.playerIndex];
+      const action = code === keys.left ? 'left' : code === keys.right ? 'right' : code === keys.accelerate ? 'accelerate' : null;
+      if (action) {
+        shopKey(this.shop, panel.playerIndex, action);
+        this._afterShopChange();
+        return;
+      }
+    }
+  }
+
   handleKey(key) {
     const m = this.machine;
     const confirm = CONFIRM_KEYS.includes(key);
@@ -61,9 +92,6 @@ export class Game {
         break;
       case STATES.RESULTS:
         if (confirm) m.continueFromResults();
-        break;
-      case STATES.SHOP:
-        if (confirm) this._startRace(m.finishShop());
         break;
       case STATES.GAME_OVER:
       case STATES.VICTORY:

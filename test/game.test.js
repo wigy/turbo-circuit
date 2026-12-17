@@ -50,7 +50,11 @@ test('mixed results -> RESULTS -> SHOP -> race 2 with survivors', () => {
   assert.equal(machine.state, STATES.RESULTS);
   game.handleKey('Enter');
   assert.equal(machine.state, STATES.SHOP);
-  game.handleKey(' ');
+  assert.deepEqual(game.shop.panels.map((p) => p.playerIndex), [0, 2]);
+  game.handleCode('KeyA'); // player 0: left -> Done
+  game.handleCode('KeyW');
+  game.handleCode('KeyJ'); // player 2: left -> Done
+  game.handleCode('KeyI');
   assert.equal(machine.state, STATES.RACE);
   assert.deepEqual(calls.start[1].humanIds, [0, 2]);
   assert.equal(calls.start[1].raceNumber, 2);
@@ -72,7 +76,7 @@ test('race 85 with a survivor -> VICTORY', () => {
   game.handleKey('1'); game.handleKey('Enter');
   for (let i = 1; i < 85; i++) {
     finish({ 0: 'advance' });
-    game.handleKey('Enter'); game.handleKey('Enter');
+    game.handleKey('Enter'); game.update(31);
   }
   assert.equal(machine.raceNumber, 85);
   finish({ 0: 'advance' });
@@ -99,7 +103,7 @@ test('unrelated keys change nothing in any state', () => {
   check(STATES.RESULTS);
   game.handleKey('Enter');
   check(STATES.SHOP);
-  game.handleKey('Enter');
+  game.update(31);
   finish({ 0: 'eliminate' });
   check(STATES.GAME_OVER);
 });
@@ -109,6 +113,18 @@ test('audio.onStateChange is called on each transition', () => {
   game.handleKey('1'); game.handleKey('Enter');
   finish({ 0: 'advance' });
   game.handleKey('Enter');
-  game.handleKey('Enter');
+  game.update(31);
   assert.deepEqual(calls.audio, ['RACE', 'RESULTS', 'SHOP', 'RACE']);
+});
+
+test('shop continues after 30 seconds and keys are ignored outside the shop', () => {
+  const { game, machine, finish } = setup();
+  game.handleKey('1'); game.handleKey('Enter');
+  game.handleCode('KeyW');
+  finish({ 0: 'advance' });
+  game.handleKey('Enter');
+  game.update(29);
+  assert.equal(machine.state, STATES.SHOP);
+  game.update(1);
+  assert.equal(machine.state, STATES.RACE);
 });

@@ -1,6 +1,7 @@
 import { DEFAULT_STATS } from './constants.js';
+import { applyUpgrades } from '../../js/upgrades.js';
 
-export function createCar({ id, x = 0, y = 0, heading = 0, stats } = {}) {
+export function createCar({ id, x = 0, y = 0, heading = 0, stats, levels } = {}) {
   return {
     id,
     x,
@@ -9,7 +10,7 @@ export function createCar({ id, x = 0, y = 0, heading = 0, stats } = {}) {
     vy: 0,
     heading,
     speed: 0,
-    stats: { ...DEFAULT_STATS, ...stats },
+    stats: applyUpgrades({ ...DEFAULT_STATS, ...stats }, levels || {}),
     state: 'running',
     controlLossTimer: 0,
     controlLossKind: null,

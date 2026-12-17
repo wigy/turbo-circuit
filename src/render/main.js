@@ -1,15 +1,53 @@
 import { createRenderer } from './renderer.js';
-import { CIRCUITS } from '../circuits/index.js';
+import { circuitForRace } from '../circuits/index.js';
+import { createGate } from '../gate.js';
 
-const circuit = CIRCUITS[0];
+// Debug hooks (scene preview until the Game Loop builds frames from race state):
+//   ?race=N in the URL, or ArrowLeft/ArrowRight to change race (circuit via circuitForRace)
+//   G: toggle the gate by hand (otherwise it follows the real gate timer)
+//   window.debug = { setRace(n), setGate(true|false|null) }
+const params = new URLSearchParams(location.search);
+let raceNumber = Math.max(1, parseInt(params.get('race'), 10) || 1);
+let forcedGate = params.has('gate') ? params.get('gate') === 'open' : null;
+const gate = createGate();
+const hud = document.getElementById('debug');
+
+function currentCircuit() {
+  try {
+    return { circuit: circuitForRace(raceNumber), error: null };
+  } catch (e) {
+    return { circuit: null, error: e.message };
+  }
+}
 
 const canvas = document.getElementById('game');
 const renderer = createRenderer(canvas);
 window.addEventListener('resize', () => renderer.resize());
-function loop() {
-  // TEMPORARY demo: toggles the gate on a timer until the Game Loop supplies
-  // gate state from race state. The renderer itself runs no timers.
-  renderer.draw({ circuit, gate: { open: Math.floor(Date.now() / 3000) % 2 === 1 } });
+
+function setRace(n) {
+  raceNumber = Math.max(1, n | 0);
+  gate.reset();
+}
+function setGate(v) { forcedGate = v; }
+window.debug = { setRace, setGate };
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowRight') setRace(raceNumber + 1);
+  else if (e.key === 'ArrowLeft') setRace(raceNumber - 1);
+  else if (e.key === 'g' || e.key === 'G') forcedGate = forcedGate === null ? !gate.isOpen() : !forcedGate;
+});
+
+let last = performance.now();
+function loop(now) {
+  gate.update(now - last);
+  last = now;
+  const { circuit, error } = currentCircuit();
+  const open = forcedGate === null ? gate.isOpen() : forcedGate;
+  if (circuit) renderer.draw({ circuit, gate: { open } });
+  if (hud) {
+    hud.textContent = error
+      ? `Race ${raceNumber}: ${error}  (←/→ race, G gate)`
+      : `Race ${raceNumber} - ${circuit.name || circuit.id} - gate ${open ? 'open' : 'closed'}  (←/→ race, G gate)`;
+  }
   requestAnimationFrame(loop);
 }
-loop();
+requestAnimationFrame(loop);

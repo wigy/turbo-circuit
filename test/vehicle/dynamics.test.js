@@ -78,3 +78,16 @@ test('applyStats changes behaviour without resetting position', () => {
   run(c, { steer: 0, throttle: 1 }, 600);
   assert.ok(c.speed > BASE_MAX);
 });
+
+test('loseControl disables steering and throttle until the timer ends', async () => {
+  const { loseControl, stepCar, createCar } = await import('../../src/vehicle/index.js');
+  const car = createCar({ id: 'a' });
+  loseControl(car, { duration: 0.5, source: 'oil' });
+  stepCar(car, { steer: 1, throttle: 1 }, 0.25);
+  assert.equal(car.speed, 0);
+  assert.equal(car.heading, 0);
+  stepCar(car, { steer: 1, throttle: 1 }, 0.25);
+  stepCar(car, { throttle: 1 }, 0.25);
+  assert.ok(car.speed > 0);
+  assert.equal(car.controlLossKind, null);
+});

@@ -1,0 +1,85 @@
+const TOTAL_LAPS = 3;
+const CARS = 4;
+
+export function createRace({ raceNumber, circuit, humans } = {}) {
+  if (!Number.isInteger(raceNumber) || raceNumber < 1) throw new Error('raceNumber must be an integer >= 1');
+  if (!circuit || !Array.isArray(circuit.grid) || circuit.grid.length < CARS) throw new Error('circuit needs at least 4 grid points');
+  if (!Array.isArray(circuit.checkpoints) || circuit.checkpoints.length < 2) throw new Error('circuit needs at least 2 checkpoints');
+  if (!Array.isArray(humans) || humans.length < 1 || humans.length > 3) throw new Error('1 to 3 humans required');
+  const used = new Set();
+  for (const h of humans) {
+    if (!h || !Number.isInteger(h.slot) || h.slot < 0 || h.slot > 2) throw new Error('slot must be 0..2');
+    if (used.has(h.slot)) throw new Error('duplicate slot ' + h.slot);
+    used.add(h.slot);
+  }
+  const cars = [];
+  for (let i = 0; i < CARS; i++) {
+    const human = humans.find((h) => h.slot === i);
+    cars.push({
+      carId: human ? `h${i}` : `c${i}`,
+      kind: human ? 'human' : 'computer',
+      playerId: human ? human.playerId : null,
+      gridIndex: i,
+      nextCheckpoint: 1,
+      lap: 0,
+      finishTime: null,
+      finishPlace: null,
+    });
+  }
+  return { raceNumber, circuitId: circuit.id, circuit, totalLaps: TOTAL_LAPS, time: 0, finished: false, cars, finishOrder: [] };
+}
+
+export function getCar(race, carId) {
+  return race.cars.find((c) => c.carId === carId) || null;
+}
+
+function inside(cp, p) {
+  return p.x >= cp.x && p.x <= cp.x + cp.w && p.y >= cp.y && p.y <= cp.y + cp.h;
+}
+
+export function updateRace(race, dt, positions) {
+  race.time += dt;
+  race.lastPositions = { ...race.lastPositions, ...positions };
+  const cps = race.circuit.checkpoints;
+  const newlyFinished = [];
+  for (const car of race.cars) {
+    if (car.finishPlace !== null) continue;
+    const p = positions && positions[car.carId];
+    if (!p) continue;
+    if (!inside(cps[car.nextCheckpoint], p)) continue;
+    if (car.nextCheckpoint === 0) {
+      car.lap += 1;
+      car.nextCheckpoint = 1;
+      if (car.lap >= TOTAL_LAPS) newlyFinished.push(car);
+    } else {
+      car.nextCheckpoint = (car.nextCheckpoint + 1) % cps.length;
+    }
+  }
+  newlyFinished.sort((a, b) => a.gridIndex - b.gridIndex);
+  for (const car of newlyFinished) {
+    car.finishTime = race.time;
+    race.finishOrder.push(car.carId);
+    car.finishPlace = race.finishOrder.length;
+  }
+  return race;
+}
+
+export function getStandings(race) {
+  const cps = race.circuit.checkpoints;
+  const dist = (car) => {
+    const p = race.lastPositions && race.lastPositions[car.carId];
+    return p ? centreDist(cps[car.nextCheckpoint], p) : Infinity;
+  };
+  const finished = race.finishOrder.map((id) => getCar(race, id));
+  const rest = race.cars.filter((c) => c.finishPlace === null).sort((a, b) =>
+    b.lap - a.lap || b.nextCheckpoint - a.nextCheckpoint || cmp(dist(a), dist(b)) || a.gridIndex - b.gridIndex);
+  return [...finished, ...rest].map((c) => c.carId);
+}
+
+function centreDist(cp, p) {
+  return Math.hypot(p.x - (cp.x + cp.w / 2), p.y - (cp.y + cp.h / 2));
+}
+
+function cmp(a, b) {
+  return a === b ? 0 : a < b ? -1 : 1;
+}

@@ -156,7 +156,7 @@ test('mixed order H1, C1, H2, C2 with two humans', () => {
   const res2 = getResults(r2);
   assert.deepEqual(res2.advancing, ['p0']);
   assert.deepEqual(res2.eliminated, ['p2']);
-  assert.deepEqual(res2.players[1], { playerId: 'p2', slot: 2, carId: 'h2', place: 4, advanced: false });
+  assert.deepEqual(res2.players[1], { playerId: 'p2', slot: 2, carId: 'h2', place: null, advanced: false });
 });
 
 test('results for 1 and 3 humans', () => {

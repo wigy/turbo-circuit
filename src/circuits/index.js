@@ -35,3 +35,15 @@ export function getCircuitById(id) {
   if (SUPER_SPEEDWAY && SUPER_SPEEDWAY.id === id) return SUPER_SPEEDWAY;
   return CIRCUITS.find((c) => c.id === id);
 }
+
+export {
+  surfaceAt,
+  distanceToWall,
+  segmentHitsWall,
+  bridgeStatus,
+  createLapTracker,
+  gateBlocksSegment,
+  racingLineProgress,
+  randomPointInZone,
+  randomWrenchSpawn,
+} from './geometry.js';

@@ -171,6 +171,7 @@ export function createDriver({
   return {
     update,
     reset,
+    skill: Object.freeze({ ...sk }),
     get nextIndex() {
       return nextIndex;
     },

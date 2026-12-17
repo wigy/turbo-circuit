@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRace, updateRace, getStandings, getCar, getResults, FINAL_RACE, RACE_TIME_LIMIT } from '../src/race/race.js';
+import { createUpgradeState } from '../js/upgrades.js';
 
 const circuit = {
   id: 'sq',
@@ -221,9 +222,8 @@ test('time limit ends the race: finished humans advance, unfinished are eliminat
 });
 
 test('race places 4 wrenches and collects them for human cars only', async () => {
-  const { createUpgradeState } = await import('../js/upgrades.js');
   const c = { ...circuit, racingLine: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }] };
-  const r = createRace({ raceNumber: 1, circuit: c, humans: [{ playerId: 'p0', slot: 0 }] });
+  const r = createRace({ raceNumber: 1, circuit: c, humans: [{ playerId: 0, slot: 0 }] });
   assert.equal(r.wrenches.length, 4);
   const s = createUpgradeState(3);
   updateRace(r, 0.1, { c1: { x: 100, y: 0 } }, s);
@@ -239,17 +239,15 @@ test('createRace throws without a racingLine', () => {
   assert.throws(() => createRace({ raceNumber: 1, circuit: noLine, humans: [{ playerId: 'p0', slot: 0 }] }));
 });
 
-test('wrench count persists into the next race and resets at game over; sparse slots work', async () => {
-  const { createSession, resetSession } = await import('../src/game/session.js');
-  const session = createSession();
-  const r1 = createRace({ raceNumber: 1, circuit, humans: [{ playerId: 'p2', slot: 2 }] });
-  updateRace(r1, 0.1, { h2: { x: 100, y: 0 } }, session.upgrades);
-  assert.equal(session.upgrades.players[2].wrenches, 1);
-  const r2 = createRace({ raceNumber: 2, circuit, humans: [{ playerId: 'p2', slot: 2 }] });
+test('wrench count is credited by player id, not grid slot', () => {
+  const upgrades = createUpgradeState(3);
+  const r1 = createRace({ raceNumber: 1, circuit, humans: [{ playerId: 1, slot: 2 }] });
+  updateRace(r1, 0.1, { h2: { x: 100, y: 0 } }, upgrades);
+  assert.equal(upgrades.players[1].wrenches, 1);
+  assert.equal(upgrades.players[2].wrenches, 0);
+  // same player in a different slot next race keeps their count
+  const r2 = createRace({ raceNumber: 2, circuit, humans: [{ playerId: 1, slot: 0 }] });
   assert.equal(r2.wrenches.length, 4);
-  assert.equal(session.upgrades.players[2].wrenches, 1);
-  updateRace(r2, 0.1, { h2: { x: 0, y: 100 } }, session.upgrades);
-  assert.equal(session.upgrades.players[2].wrenches, 2);
-  resetSession(session);
-  assert.equal(session.upgrades.players[2].wrenches, 0);
+  updateRace(r2, 0.1, { h0: { x: 0, y: 100 } }, upgrades);
+  assert.equal(upgrades.players[1].wrenches, 2);
 });

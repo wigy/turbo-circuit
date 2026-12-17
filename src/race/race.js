@@ -3,7 +3,7 @@
  *
  *   createRace({ raceNumber, circuit, humans }) -> race
  *   updateRace(race, dt, positions, upgradeState?)  advance one tick (collects wrenches when upgradeState given; pass the game-level
- *   session.upgrades, which is indexed by grid slot and holds 3 players); no-op once race.finished
+ *   GameStateMachine.upgrades, which is indexed by player id (human cars need a numeric playerId)); no-op once race.finished
  *   getStandings(race) -> [carId...] live order
  *   getResults(race)   -> results, only valid when race.finished (throws otherwise)
  *
@@ -74,7 +74,7 @@ export function updateRace(race, dt, positions, upgradeState) {
     // positions[carId] may carry `destroyed: true`; destroyed cars collect nothing.
     const cars = race.cars.filter((c) => positions && positions[c.carId]).map((c) => ({
       kind: c.kind,
-      playerIndex: c.gridIndex,
+      playerIndex: c.playerId,
       x: positions[c.carId].x,
       y: positions[c.carId].y,
       state: positions[c.carId].destroyed ? 'destroyed' : undefined,

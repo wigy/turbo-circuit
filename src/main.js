@@ -4,7 +4,7 @@ import { Game } from './core/game.js';
 import { Screens } from './ui/screens.js';
 import { createStubModules } from './modules/stubs.js';
 import { createRenderer } from './render/renderer.js';
-import { circuitForRace } from './circuits/index.js';
+import { frameForRace } from './render/frame.js';
 
 const game = new Game({
   machine: new GameStateMachine(),
@@ -26,7 +26,10 @@ const loop = new FixedStepLoop({
   render: (alpha) => {
     game.render(alpha);
     const race = Math.max(1, game.machine.raceNumber || 1);
-    renderer.draw({ circuit: circuitForRace(race), gate: { open: false } });
+    // circuitForRace throws for circuits not defined yet; an uncaught throw here
+    // would end the loop's requestAnimationFrame chain, so skip drawing instead.
+    const frame = frameForRace(race);
+    if (frame) renderer.draw(frame);
   },
 });
 loop.start();

@@ -1,0 +1,12 @@
+# How QA Runner (github.com/wigy/qa-runner) builds and runs this game for
+# testing: a static site (HTML, CSS and JavaScript modules, no build step)
+# served by nginx.
+version: 1
+service:
+  build:
+    context: .
+    dockerfile: Dockerfile
+  port: 8080
+  ready:
+    path: /
+    timeout: 60s

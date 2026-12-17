@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { circuitForRace, getCircuitById, BONUS_RACE } from '../../src/circuits/index.js';
+import { circuitForRace, getCircuitById, BONUS_RACE, CIRCUITS } from '../../src/circuits/index.js';
 
 const circuits = Array.from({ length: 8 }, (_, i) => ({ id: `c${i + 1}` }));
 const bonus = { id: 'bonus' };
@@ -30,9 +30,23 @@ test('invalid race numbers throw RangeError', () => {
   }
 });
 
-test('unpopulated registry throws a clear error', () => {
-  assert.throws(() => circuitForRace(1), /not populated/);
-  assert.throws(() => circuitForRace(85), /Super Speedway/);
+test('an empty registry throws a clear error', () => {
+  assert.throws(() => circuitForRace(1, { circuits: [], bonus: null }), /not defined/);
+});
+
+test('real registry maps races 1-4 to circuits 1-4', () => {
+  assert.equal(CIRCUITS.length, 4);
+  for (let race = 1; race <= 4; race++) assert.equal(circuitForRace(race), CIRCUITS[race - 1]);
+  assert.deepEqual(CIRCUITS.map((c) => c.id), ['oval-warm-up', 'figure-eight', 'hairpin-hills', 'bridge-run']);
+  assert.equal(getCircuitById('figure-eight'), CIRCUITS[1]);
+});
+
+test('races whose circuit is not defined yet throw while only 4 exist', () => {
+  assert.throws(() => circuitForRace(5), /Circuit 5 .*not defined/);
+  assert.throws(() => circuitForRace(8), /not defined/);
+  assert.throws(() => circuitForRace(9 + 4), /not defined/);
+  assert.equal(circuitForRace(9), CIRCUITS[0]);
+  assert.throws(() => circuitForRace(85), /Super Speedway is not defined/);
 });
 
 test('getCircuitById returns undefined when unknown', () => {

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ObstacleManager, mulberry32 } from '../../src/obstacles/index.js';
 
-const zones = [{ type: 'any', x: 0, y: 0, w: 800, h: 600 }];
+const zones = [{ polygon: [{ x: 0, y: 0 }, { x: 800, y: 0 }, { x: 800, y: 600 }, { x: 0, y: 600 }], kinds: ['oil', 'tornado'] }];
 
 test('startRace replaces the list', () => {
   const m = new ObstacleManager({ zones, rng: mulberry32(3) });

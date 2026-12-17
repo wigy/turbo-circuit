@@ -5,6 +5,8 @@ import audio from './audio/index.js';
 import { CIRCUITS } from './circuits/index.js';
 import { distanceToWall } from './circuits/geometry.js';
 import { createCar, stepCars } from './vehicle/index.js';
+import { DEFAULT_STATS } from './vehicle/constants.js';
+import { applyUpgrades } from '../js/upgrades.js';
 import { createDriver } from './ai/driver.js';
 import { KEY_SETS } from './input/keysets.js';
 import { steerTarget, stepSteering, stepThrottle } from './input/smoothing.js';
@@ -140,8 +142,15 @@ const game = new Game({
   screens: new Screens(document),
 });
 
+// Next race setup: the human car gets its stats scaled by the purchased upgrade levels.
+game.machine.onChange((state) => {
+  const up = game.machine.upgrades;
+  if (state === 'RACE' && up) cars[0].stats = applyUpgrades(DEFAULT_STATS, up.players[0].levels);
+});
+
 window.addEventListener('keydown', (e) => {
   game.handleKey(e.key);
+  game.handleCode(e.code, e.repeat);
   if (['Enter', ' '].includes(e.key)) e.preventDefault();
 });
 

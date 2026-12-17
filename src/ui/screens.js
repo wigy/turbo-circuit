@@ -1,4 +1,5 @@
 import { STATES } from '../core/state.js';
+import { renderShop } from '../../js/shopView.js';
 
 const OVERLAY_IDS = {
   [STATES.MENU]: 'screen-menu',
@@ -23,7 +24,6 @@ export function formatRaceResults(raceNumber, raceIds, roster) {
   return lines.join('\n');
 }
 
-export const formatShop = () => 'Shop (coming soon)\nPress Enter to continue';
 export const formatGameOver = (raceNumber) => `Game over\nYou reached race ${raceNumber}\nPress Enter for the menu`;
 export const formatVictory = () => 'Victory! You beat race 85\nPress Enter for the menu';
 
@@ -32,6 +32,11 @@ export class Screens {
   constructor(doc = document) {
     this.doc = doc;
     this.raceIds = [];
+  }
+
+  onShopChange(shop) {
+    const el = this.doc.getElementById(OVERLAY_IDS[STATES.SHOP]);
+    if (el && shop) renderShop(el, shop, this.doc);
   }
 
   onStateChange({ state, raceNumber, roster }, selected = 0) {
@@ -44,7 +49,7 @@ export class Screens {
       el.textContent = {
         [STATES.MENU]: () => formatMenu(selected),
         [STATES.RESULTS]: () => formatRaceResults(raceNumber, this.raceIds, roster),
-        [STATES.SHOP]: formatShop,
+        [STATES.SHOP]: () => '',
         [STATES.GAME_OVER]: () => formatGameOver(raceNumber),
         [STATES.VICTORY]: formatVictory,
       }[s]();

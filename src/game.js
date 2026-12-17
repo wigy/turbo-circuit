@@ -3,7 +3,6 @@
 // physics, drawObstacles after the track and before the cars, clear on race end.
 import { CIRCUITS, circuitForRace, distanceToWall, bridgeStatus } from './circuits/index.js';
 import { FIELD_WIDTH, FIELD_HEIGHT } from './circuits/schema.js';
-import { drawCircuit } from './circuits/viewer.js';
 import { createCar, stepCars } from './vehicle/index.js';
 import { startRecovery, updateRecovery, isRecovering } from './recovery.js';
 import { drawRecovery } from './recovery-render.js';
@@ -15,7 +14,6 @@ import { steerTarget, stepSteering, stepThrottle } from './input/smoothing.js';
 import { ObstacleManager, createPhysicsAdapter, drawObstacles, mulberry32 } from './obstacles/index.js';
 
 const CHECKPOINT_PAD = 14;
-const LAYERS = { surfaces: true, walls: true, bridges: true, startLine: true };
 const COLOURS = ['#ffd400', '#ff4040', '#40a0ff', '#40e070'];
 
 export function circuitFor(raceNumber) {
@@ -127,15 +125,21 @@ export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.
     // Only active (running) cars can touch obstacles.
     const active = game.cars.filter((c) => c.state === 'running')
       .map((c) => ({ id: c.id, x: c.x, y: c.y, radius: CAR_RADIUS }));
-    game.manager.update(dt, active, createPhysicsAdapter(() => game.cars));
+    const obstacleEvents = game.manager.update(dt, active, createPhysicsAdapter(() => game.cars));
+    if (onEvent) for (const ev of obstacleEvents) onEvent(ev);
     const positions = {};
     for (const c of game.cars) positions[c.id] = { x: c.x, y: c.y };
     updateRace(game.race, dt, positions);
     if (game.race.finished) endRace();
   }
 
-  function render(ctx) {
-    drawCircuit(ctx, game.circuit, LAYERS);
+  // Static scene (track, walls, bridges, gate) is drawn by the renderer from this frame.
+  function frame() {
+    return { circuit: game.circuit, gate: { open: false } };
+  }
+
+  // Dynamic entities, drawn by the renderer after the track and inside its transform.
+  function drawEntities(ctx) {
     drawObstacles(ctx, game.manager.obstacles, game.time);
     game.cars.forEach((car, i) => {
       if (car.state !== 'running' || isRecovering(car)) return;
@@ -155,5 +159,5 @@ export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.
   }
 
   startRace(startRaceNumber);
-  return { game, update, render, startRace };
+  return { game, update, frame, drawEntities, startRace };
 }

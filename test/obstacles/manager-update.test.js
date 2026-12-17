@@ -66,3 +66,11 @@ test('tornadoes move during update and stay in zones', () => {
   assert.ok(t.x !== x || t.y !== y);
   assert.ok(t.x >= 0 && t.x <= 800 && t.y >= 0 && t.y <= 600);
 });
+
+test('update returns the events reported by physics for new losses', () => {
+  const { m } = setup([oil(1)]);
+  const physics = { loseControl: (id, o) => ({ type: 'controlLost', carId: id, kind: o.source }) };
+  const events = m.update(1 / 60, [car('a', 100, 100)], physics);
+  assert.deepEqual(events, [{ type: 'controlLost', carId: 'a', kind: 'oil' }]);
+  assert.deepEqual(m.update(1 / 60, [car('a', 100, 100)], physics), []);
+});

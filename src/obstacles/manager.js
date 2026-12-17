@@ -39,7 +39,9 @@ export class ObstacleManager {
   }
 
   // `cars`: active cars only ({ id, x, y, radius }).
+  // Returns the events physics reported for new control losses (e.g. controlLost).
   update(dt, cars, physics) {
+    const events = [];
     this.#time += dt;
     for (const o of this.#obstacles) updateTornado(o, dt, this.#zones, this.#rng);
     for (const [key, until] of this.#cooldowns) if (until <= this.#time) this.#cooldowns.delete(key);
@@ -52,8 +54,10 @@ export class ObstacleManager {
       const remaining = Math.max(0, (this.#controlEnd.get(car.id) ?? 0) - this.#time);
       if (duration <= remaining) continue; // already out of control for longer
       this.#controlEnd.set(car.id, this.#time + duration);
-      physics.loseControl(car.id, { duration, source: obstacle.type });
+      const ev = physics.loseControl(car.id, { duration, source: obstacle.type });
+      if (ev) events.push(ev);
     }
+    return events;
   }
 
   clear() {

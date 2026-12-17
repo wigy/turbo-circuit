@@ -14,9 +14,9 @@ test('race 1 has no obstacles; race 2 has an oil puddle; race 10 has more', () =
 });
 
 test('game runs frames and renders without throwing; obstacles cleared on race change', () => {
-  const { game, update, render, startRace } = createGame({ startRaceNumber: 6, seed: 3 });
+  const { game, update, drawEntities, startRace } = createGame({ startRaceNumber: 6, seed: 3 });
   for (let i = 0; i < 600; i++) update(1 / 60);
-  render(noop);
+  drawEntities(noop);
   assert.ok(game.manager.obstacles.length > 0);
   game.manager.clear();
   assert.equal(game.manager.obstacles.length, 0);
@@ -67,4 +67,15 @@ test('multi-human race creates one car per human and reports a result for each',
   update(1 / 60);
   assert.equal(results.length, 1);
   assert.deepEqual(results[0].players.map((p) => p.playerId), [0, 1, 2]);
+});
+
+test('obstacle contacts are forwarded to onEvent as controlLost', () => {
+  const events = [];
+  const { game, update } = createGame({ startRaceNumber: 2, seed: 1, onEvent: (e) => events.push(e) });
+  const oil = game.manager.obstacles[0];
+  game.cars[0].x = oil.x; game.cars[0].y = oil.y; game.cars[0].speed = 0;
+  update(1 / 60);
+  const lost = events.filter((e) => e.type === 'controlLost' && e.carId === game.cars[0].id);
+  assert.equal(lost.length, 1);
+  assert.equal(lost[0].kind, 'oil');
 });

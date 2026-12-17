@@ -70,6 +70,7 @@ export function createAudio({ contextFactory = defaultContextFactory, storage = 
 
   function play(name, opts = {}) {
     if (muted || !ctx || failed) return;
+    if (ctx.state === 'suspended') unlock();
     const effect = effects[name];
     if (!effect) {
       if (globalThis.location?.hostname === 'localhost' || globalThis.location?.hostname === '127.0.0.1') console.warn(`audio: unknown effect "${name}"`);
@@ -102,5 +103,6 @@ export function createAudio({ contextFactory = defaultContextFactory, storage = 
     },
     isMuted: () => muted,
     ready: () => !!ctx && !failed,
+    running: () => !!ctx && !failed && ctx.state === 'running',
   };
 }

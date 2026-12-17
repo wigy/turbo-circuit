@@ -94,3 +94,13 @@ test('same-name throttle at 40 ms', () => {
   a.play('crash');
   assert.equal(calls.length, 2);
 });
+
+test('play resumes a still-suspended context', () => {
+  const ctx = createFakeContext({ state: 'suspended' });
+  const audio = createAudio({ contextFactory: () => ctx, storage: null, effects: { x() {} } });
+  audio.unlock();
+  ctx.state = 'suspended';
+  const before = ctx.resumed;
+  audio.play('x');
+  assert.equal(ctx.resumed, before + 1);
+});

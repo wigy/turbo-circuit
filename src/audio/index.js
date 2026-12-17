@@ -8,13 +8,15 @@ function updateIndicator(el) {
 }
 
 if (typeof window !== 'undefined' && typeof document !== 'undefined') {
+  const events = ['keydown', 'pointerdown', 'pointerup', 'click', 'touchend'];
   const unlockOnce = () => {
     audio.unlock();
-    window.removeEventListener('keydown', unlockOnce);
-    window.removeEventListener('pointerdown', unlockOnce);
+    // Keep listening until the context is really running (some gestures do not count as activation).
+    if (!audio.ready() || audio.running()) {
+      events.forEach((ev) => window.removeEventListener(ev, unlockOnce, true));
+    }
   };
-  window.addEventListener('keydown', unlockOnce);
-  window.addEventListener('pointerdown', unlockOnce);
+  events.forEach((ev) => window.addEventListener(ev, unlockOnce, true));
 
   const label = document.createElement('div');
   label.id = 'audio-muted';

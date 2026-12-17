@@ -99,3 +99,20 @@ test('circuitFor mapping', () => {
   assert.equal(circuitFor(9), 0);
   assert.equal(circuitFor(85), 'super-speedway');
 });
+
+test('upgrade state is created at start, kept across races, reset at game over', () => {
+  const g = new GameStateMachine();
+  assert.equal(g.upgrades, null);
+  g.startGame(2);
+  g.upgrades.players[1].wrenches = 2;
+  g.finishRace({ 0: 'advance', 1: 'advance' });
+  g.continueFromResults();
+  g.finishShop();
+  assert.equal(g.upgrades.players[1].wrenches, 2);
+  g.finishRace({ 0: 'eliminate', 1: 'eliminate' });
+  assert.equal(g.state, STATES.GAME_OVER);
+  assert.equal(g.upgrades.players[1].wrenches, 0);
+  g.returnToMenu();
+  g.startGame(1);
+  assert.equal(g.upgrades.players[0].wrenches, 0);
+});

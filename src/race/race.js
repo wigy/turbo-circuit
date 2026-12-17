@@ -2,7 +2,8 @@
  * Race Management API (pure data module; the game core polls it, no events).
  *
  *   createRace({ raceNumber, circuit, humans }) -> race
- *   updateRace(race, dt, positions)  advance one tick; no-op once race.finished
+ *   updateRace(race, dt, positions, upgradeState?)  advance one tick (collects wrenches when upgradeState given; pass the game-level
+ *   GameStateMachine.upgrades, which is indexed by player id (human cars need a numeric playerId)); no-op once race.finished
  *   getStandings(race) -> [carId...] live order
  *   getResults(race)   -> results, only valid when race.finished (throws otherwise)
  *
@@ -19,6 +20,8 @@
  *   carId, place, advanced }], advancing, eliminated, gameWon }
  * gameWon: raceNumber === FINAL_RACE and at least one human advanced.
  */
+import { placeWrenches, collectWrenches, PICKUP_RADIUS, WRENCHES_PER_RACE } from '../../js/wrenches.js';
+
 export const FINAL_RACE = 85;
 export const RACE_TIME_LIMIT = 300;
 const TOTAL_LAPS = 3;
@@ -49,7 +52,17 @@ export function createRace({ raceNumber, circuit, humans } = {}) {
       finishPlace: null,
     });
   }
-  return { raceNumber, circuitId: circuit.id, circuit, totalLaps: TOTAL_LAPS, time: 0, finished: false, cars, finishOrder: [] };
+  const line = circuit.racingLine;
+  if (!Array.isArray(line) || line.length < 2) throw new Error('circuit needs a racingLine of at least 2 points');
+  // Prefer the circuit's wrenchSpawns (kept off bridges); spread WRENCHES_PER_RACE evenly over them.
+  const spawns = circuit.wrenchSpawns;
+  const wrenches = Array.isArray(spawns) && spawns.length >= WRENCHES_PER_RACE
+    ? Array.from({ length: WRENCHES_PER_RACE }, (_, i) => {
+      const s = spawns[Math.floor((i * spawns.length) / WRENCHES_PER_RACE)];
+      return { x: s.x, y: s.y, taken: false };
+    })
+    : placeWrenches(line, WRENCHES_PER_RACE);
+  return { raceNumber, circuitId: circuit.id, circuit, totalLaps: TOTAL_LAPS, time: 0, finished: false, cars, finishOrder: [], wrenches };
 }
 
 export function getCar(race, carId) {
@@ -60,10 +73,21 @@ function inside(cp, p) {
   return p.x >= cp.x && p.x <= cp.x + cp.w && p.y >= cp.y && p.y <= cp.y + cp.h;
 }
 
-export function updateRace(race, dt, positions) {
+export function updateRace(race, dt, positions, upgradeState) {
   if (race.finished) return race;
   race.time += dt;
   race.lastPositions = { ...race.lastPositions, ...positions };
+  if (upgradeState) {
+    // positions[carId] may carry `destroyed: true`; destroyed cars collect nothing.
+    const cars = race.cars.filter((c) => positions && positions[c.carId]).map((c) => ({
+      kind: c.kind,
+      playerIndex: c.playerId,
+      x: positions[c.carId].x,
+      y: positions[c.carId].y,
+      state: positions[c.carId].destroyed ? 'destroyed' : undefined,
+    }));
+    collectWrenches(race.wrenches, cars, PICKUP_RADIUS, upgradeState);
+  }
   const cps = race.circuit.checkpoints;
   const newlyFinished = [];
   for (const car of race.cars) {

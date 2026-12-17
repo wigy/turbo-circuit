@@ -1,0 +1,10 @@
+// Units: pixels and seconds; heading in radians (0 = +x, y grows downward).
+export const DT = 1 / 60;
+export const BASE_MAX = 240; // px/s
+export const BASE_ACCEL = 160; // px/s^2
+export const DRAG = 60; // px/s^2
+export const BASE_TURN = 2.5; // rad/s
+export const GRIP = 8; // lateral grip, 1/s
+export const TURN_RAMP_SPEED = 40; // px/s below which turning is reduced
+export const TOP_SPEED_TURN_LOSS = 0.4; // fraction of turn rate lost at BASE_MAX
+export const DEFAULT_STATS = Object.freeze({ traction: 1, acceleration: 1, topSpeed: 1 });

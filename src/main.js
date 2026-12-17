@@ -1,7 +1,22 @@
 import { FixedStepLoop } from './core/loop.js';
+import { GameStateMachine } from './core/state.js';
+import { Game } from './core/game.js';
+import { Screens } from './ui/screens.js';
+import { createStubModules } from './modules/stubs.js';
+
+const game = new Game({
+  machine: new GameStateMachine(),
+  modules: createStubModules(),
+  screens: new Screens(document),
+});
+
+window.addEventListener('keydown', (e) => {
+  game.handleKey(e.key);
+  if (['Enter', ' '].includes(e.key)) e.preventDefault();
+});
 
 const loop = new FixedStepLoop({
-  update(dt) {},
-  render(alpha) {},
+  update: (dt) => game.update(dt),
+  render: (alpha) => game.render(alpha),
 });
 loop.start();

@@ -2,11 +2,12 @@ import { FixedStepLoop } from './core/loop.js';
 import { GameStateMachine } from './core/state.js';
 import { Game } from './core/game.js';
 import { Screens } from './ui/screens.js';
-import { createStubModules } from './modules/stubs.js';
+import { createLiveModules } from './modules/live.js';
 
+const machine = new GameStateMachine();
 const game = new Game({
-  machine: new GameStateMachine(),
-  modules: createStubModules(),
+  machine,
+  modules: createLiveModules({ machine, canvas: document.getElementById('game') }),
   screens: new Screens(document),
 });
 

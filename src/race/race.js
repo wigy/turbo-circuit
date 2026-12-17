@@ -2,7 +2,8 @@
  * Race Management API (pure data module; the game core polls it, no events).
  *
  *   createRace({ raceNumber, circuit, humans }) -> race
- *   updateRace(race, dt, positions, upgradeState?)  advance one tick (collects wrenches when upgradeState given); no-op once race.finished
+ *   updateRace(race, dt, positions, upgradeState?)  advance one tick (collects wrenches when upgradeState given; pass the game-level
+ *   session.upgrades, which is indexed by grid slot and holds 3 players); no-op once race.finished
  *   getStandings(race) -> [carId...] live order
  *   getResults(race)   -> results, only valid when race.finished (throws otherwise)
  *
@@ -19,7 +20,7 @@
  *   carId, place, advanced }], advancing, eliminated, gameWon }
  * gameWon: raceNumber === FINAL_RACE and at least one human advanced.
  */
-import { placeWrenches, collectWrenches, PICKUP_RADIUS } from '../../js/wrenches.js';
+import { placeWrenches, collectWrenches, PICKUP_RADIUS, WRENCHES_PER_RACE } from '../../js/wrenches.js';
 
 export const FINAL_RACE = 85;
 export const RACE_TIME_LIMIT = 300;
@@ -52,7 +53,8 @@ export function createRace({ raceNumber, circuit, humans } = {}) {
     });
   }
   const line = circuit.racingLine;
-  const wrenches = Array.isArray(line) && line.length >= 2 ? placeWrenches(line, 4) : [];
+  if (!Array.isArray(line) || line.length < 2) throw new Error('circuit needs a racingLine of at least 2 points');
+  const wrenches = placeWrenches(line, WRENCHES_PER_RACE);
   return { raceNumber, circuitId: circuit.id, circuit, totalLaps: TOTAL_LAPS, time: 0, finished: false, cars, finishOrder: [], wrenches };
 }
 
@@ -68,7 +70,7 @@ export function updateRace(race, dt, positions, upgradeState) {
   if (race.finished) return race;
   race.time += dt;
   race.lastPositions = { ...race.lastPositions, ...positions };
-  if (upgradeState && race.wrenches) {
+  if (upgradeState) {
     // positions[carId] may carry `destroyed: true`; destroyed cars collect nothing.
     const cars = race.cars.filter((c) => positions && positions[c.carId]).map((c) => ({
       kind: c.kind,

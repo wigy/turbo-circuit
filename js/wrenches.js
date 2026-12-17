@@ -53,3 +53,30 @@ export function collectWrenches(wrenches, cars, radius, upgradeState) {
   }
   return collected;
 }
+
+/** HUD text for one player's wrench count. */
+export function wrenchHudText(upgradeState, playerIndex) {
+  return `Wrenches: ${upgradeState.players[playerIndex].wrenches}`;
+}
+
+/** Draw untaken wrenches as small grey wrench shapes on a 2D canvas context. */
+export function drawWrenches(ctx, wrenches) {
+  ctx.save();
+  ctx.fillStyle = '#9aa0a6';
+  ctx.strokeStyle = '#5f6368';
+  ctx.lineWidth = 1;
+  for (const w of wrenches) {
+    if (w.taken) continue;
+    ctx.save();
+    ctx.translate(w.x, w.y);
+    ctx.rotate(-Math.PI / 4);
+    ctx.fillRect(-7, -1.5, 14, 3); // handle
+    ctx.beginPath();
+    ctx.arc(-7, 0, 3.5, 0, Math.PI * 2); // head
+    ctx.fill();
+    ctx.stroke();
+    ctx.clearRect(-11, -1, 3, 2); // jaw notch
+    ctx.restore();
+  }
+  ctx.restore();
+}

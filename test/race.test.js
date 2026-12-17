@@ -4,6 +4,7 @@ import { createRace, updateRace, getStandings, getCar, getResults, FINAL_RACE, R
 
 const circuit = {
   id: 'sq',
+  racingLine: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }],
   grid: [0, 1, 2, 3].map((i) => ({ x: 5, y: 5 + i * 3, angle: 0 })),
   checkpoints: [
     { x: 0, y: 0, w: 10, h: 10 },
@@ -231,4 +232,24 @@ test('race places 4 wrenches and collects them for human cars only', async () =>
   assert.equal(s.players[0].wrenches, 0);
   updateRace(r, 0.1, { h0: { x: 100, y: 0 } }, s);
   assert.equal(s.players[0].wrenches, 1);
+});
+
+test('createRace throws without a racingLine', () => {
+  const { racingLine, ...noLine } = circuit;
+  assert.throws(() => createRace({ raceNumber: 1, circuit: noLine, humans: [{ playerId: 'p0', slot: 0 }] }));
+});
+
+test('wrench count persists into the next race and resets at game over; sparse slots work', async () => {
+  const { createSession, resetSession } = await import('../src/game/session.js');
+  const session = createSession();
+  const r1 = createRace({ raceNumber: 1, circuit, humans: [{ playerId: 'p2', slot: 2 }] });
+  updateRace(r1, 0.1, { h2: { x: 100, y: 0 } }, session.upgrades);
+  assert.equal(session.upgrades.players[2].wrenches, 1);
+  const r2 = createRace({ raceNumber: 2, circuit, humans: [{ playerId: 'p2', slot: 2 }] });
+  assert.equal(r2.wrenches.length, 4);
+  assert.equal(session.upgrades.players[2].wrenches, 1);
+  updateRace(r2, 0.1, { h2: { x: 0, y: 100 } }, session.upgrades);
+  assert.equal(session.upgrades.players[2].wrenches, 2);
+  resetSession(session);
+  assert.equal(session.upgrades.players[2].wrenches, 0);
 });

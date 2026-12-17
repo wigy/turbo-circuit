@@ -47,3 +47,19 @@ test('the right player is credited when two cars are near', () => {
   assert.equal(res[0].playerIndex, 2);
   assert.deepEqual(s.players.map((p) => p.wrenches), [0, 0, 1]);
 });
+
+test('HUD text shows the player count', async () => {
+  const { wrenchHudText } = await import('../js/wrenches.js');
+  const s = createUpgradeState(3);
+  s.players[1].wrenches = 2;
+  assert.equal(wrenchHudText(s, 1), 'Wrenches: 2');
+  assert.equal(wrenchHudText(s, 0), 'Wrenches: 0');
+});
+
+test('drawWrenches draws only untaken wrenches', async () => {
+  const { drawWrenches } = await import('../js/wrenches.js');
+  let translates = 0;
+  const ctx = new Proxy({}, { get: (_, k) => (k === 'translate' ? () => { translates++; } : () => {}), set: () => true });
+  drawWrenches(ctx, [{ x: 1, y: 1, taken: false }, { x: 2, y: 2, taken: true }]);
+  assert.equal(translates, 1);
+});

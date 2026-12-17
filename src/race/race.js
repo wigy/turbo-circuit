@@ -54,7 +54,14 @@ export function createRace({ raceNumber, circuit, humans } = {}) {
   }
   const line = circuit.racingLine;
   if (!Array.isArray(line) || line.length < 2) throw new Error('circuit needs a racingLine of at least 2 points');
-  const wrenches = placeWrenches(line, WRENCHES_PER_RACE);
+  // Prefer the circuit's wrenchSpawns (kept off bridges); spread WRENCHES_PER_RACE evenly over them.
+  const spawns = circuit.wrenchSpawns;
+  const wrenches = Array.isArray(spawns) && spawns.length >= WRENCHES_PER_RACE
+    ? Array.from({ length: WRENCHES_PER_RACE }, (_, i) => {
+      const s = spawns[Math.floor((i * spawns.length) / WRENCHES_PER_RACE)];
+      return { x: s.x, y: s.y, taken: false };
+    })
+    : placeWrenches(line, WRENCHES_PER_RACE);
   return { raceNumber, circuitId: circuit.id, circuit, totalLaps: TOTAL_LAPS, time: 0, finished: false, cars, finishOrder: [], wrenches };
 }
 

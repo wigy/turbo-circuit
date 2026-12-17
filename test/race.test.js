@@ -251,3 +251,9 @@ test('wrench count is credited by player id, not grid slot', () => {
   updateRace(r2, 0.1, { h0: { x: 0, y: 100 } }, upgrades);
   assert.equal(upgrades.players[1].wrenches, 2);
 });
+
+test('wrenches use the circuit wrenchSpawns when available', () => {
+  const spawns = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ x: 200 + i, y: 300 }));
+  const r = createRace({ raceNumber: 1, circuit: { ...circuit, wrenchSpawns: spawns }, humans: [{ playerId: 0, slot: 0 }] });
+  assert.deepEqual(r.wrenches.map((w) => w.x), [200, 202, 204, 206]);
+});

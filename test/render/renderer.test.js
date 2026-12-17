@@ -64,3 +64,26 @@ test('draws a Circuits-schema circuit with finite coordinates on the 1280x720 fi
     assert.ok(log.some(([k, a]) => k === 'moveTo' && a[0] === 900 && a[1] === 100) || open); // gate
   }
 });
+
+test('every registered circuit renders open and closed with finite arguments', async () => {
+  const { CIRCUITS, SUPER_SPEEDWAY } = await import('../../src/circuits/index.js');
+  const all = [...CIRCUITS, ...(SUPER_SPEEDWAY ? [SUPER_SPEEDWAY] : [])];
+  assert.ok(all.length >= 4);
+  for (const circuit of all) {
+    const log = [];
+    const ctx = new Proxy({}, {
+      get: (t, k) => (...a) => { log.push([k, a]); },
+      set: () => true,
+    });
+    const canvas = { width: 0, height: 0, getContext: () => ctx };
+    const r = createRenderer(canvas, { window: { innerWidth: 1000, innerHeight: 700, devicePixelRatio: 1 } });
+    for (const open of [false, true]) {
+      log.length = 0;
+      r.draw({ circuit, gate: { open } });
+      assert.ok(log.length > 0, circuit.id);
+      for (const [, args] of log) for (const v of args) {
+        if (typeof v === 'number') assert.ok(Number.isFinite(v), circuit.id);
+      }
+    }
+  }
+});

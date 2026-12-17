@@ -1,7 +1,11 @@
-/** Circuit registry and race-number mapping. Circuit data is added by later specs. */
+/** Circuit registry and race-number mapping. Circuits 5-8 and the bonus are added by later specs. */
+import circuit1 from './data/circuit1.js';
+import circuit2 from './data/circuit2.js';
+import circuit3 from './data/circuit3.js';
+import circuit4 from './data/circuit4.js';
 
-/** @type {import('./schema.js').Circuit[]} the eight regular circuits */
-export const CIRCUITS = [];
+/** @type {import('./schema.js').Circuit[]} the regular circuits defined so far, in race order */
+export const CIRCUITS = [circuit1, circuit2, circuit3, circuit4];
 
 /** @type {import('./schema.js').Circuit|null} bonus circuit */
 export const SUPER_SPEEDWAY = null;
@@ -22,12 +26,13 @@ export function circuitForRace(raceNumber, registry = { circuits: CIRCUITS, bonu
     if (!bonus) throw new Error('Super Speedway is not defined yet');
     return bonus;
   }
-  if (circuits.length !== CYCLE) {
-    throw new Error(`Circuit registry not populated: expected ${CYCLE} circuits, found ${circuits.length}`);
-  }
   // The cycle restarts after the bonus race, so race 86 plays circuit 1.
   const offset = raceNumber > BONUS_RACE ? raceNumber - BONUS_RACE - 1 : raceNumber - 1;
-  return circuits[offset % CYCLE];
+  const index = offset % CYCLE;
+  if (index >= circuits.length) {
+    throw new Error(`Circuit ${index + 1} (needed for race ${raceNumber}) is not defined yet`);
+  }
+  return circuits[index];
 }
 
 /** @returns {object|undefined} */

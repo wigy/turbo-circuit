@@ -248,6 +248,17 @@ test('gate roll happens once per approach', () => {
   assert.equal(rng.calls, 1);
 });
 
+test('gate: a car past the entry does not roll or turn back; leaving and returning rolls afresh', () => {
+  const rng = constRng(0.1);
+  const d = createDriver({ line: mainLine, skill: gateSkill, rng });
+  const past = still({ x: 520 });
+  d.update(past, 0.016, gateWorld(true));
+  assert.equal(rng.calls, 0);
+  d.update(still({ x: 100 }), 0.016, gateWorld(true)); // outside the zone: approach over
+  d.update(still({ x: 300 }), 0.016, gateWorld(true)); // new approach
+  assert.equal(rng.calls, 1);
+});
+
 test('gate closing before the entry cancels the decision', () => {
   const d = createDriver({ line: mainLine, skill: gateSkill, rng: constRng(0.1) });
   const car = still({ x: 250 });

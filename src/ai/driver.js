@@ -37,7 +37,7 @@ export function createDriver({
   const sk = { ...DEFAULT_SKILL, ...skill };
   let nextIndex = 0;
 
-  // Obstacle rolls: obstacle (or its id) -> dodge (boolean), decided once.
+  // Obstacle rolls (world contract: obstacles need a stable `id`, or stable object identity across frames): obstacle (or its id) -> dodge (boolean), decided once.
   const rolls = new Map();
   // Gate: decision is null (undecided) | 'take' | 'skip'; committed once inside the shortcut.
   let gateDecision = null;
@@ -83,6 +83,12 @@ export function createDriver({
       return null;
     }
     if (gateDecision === 'take' && !gate.open) gateDecision = null; // gate closed before entry: cancelled
+    const entryAhead = (gate.entry.x - car.x) * Math.cos(car.heading) + (gate.entry.y - car.y) * Math.sin(car.heading) > 0;
+    if (!entryAhead && !(gateDecision === 'take' && dEntry < arriveRadius)) {
+      // Entry already passed: not an approach. No roll until the car leaves the zone.
+      gateDecision = 'skip';
+      return null;
+    }
     if (gateDecision === null && gate.open) gateDecision = rng() < sk.gateChance ? 'take' : 'skip';
     if (gateDecision !== 'take') return null;
     if (dEntry < arriveRadius) {

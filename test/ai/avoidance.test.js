@@ -45,6 +45,16 @@ test('blocked on both sides: no offset, throttle lifted', () => {
   assert.equal(a.y, 0);
 });
 
+test('slalom: left and right obstacles far apart in distance are dodged one at a time', () => {
+  const a = avoidanceOffset(car, target, [
+    { x: 40, y: -20, radius: 10 },
+    { x: 130, y: 20, radius: 10 },
+  ]);
+  assert.equal(a.blocked, false);
+  assert.equal(a.throttleLimit, 1);
+  assert.notEqual(a.y, 0);
+});
+
 test('no obstacles: nothing', () => {
   assert.equal(avoidanceOffset(car, target, []).y, 0);
 });

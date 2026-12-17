@@ -40,6 +40,7 @@ test('bridgeStatus', () => {
   assert.deepEqual(bridgeStatus(c, P(200, 400)), { onBridge: true, fallen: false });
   assert.deepEqual(bridgeStatus(c, P(200, 420)), { onBridge: true, fallen: false }); // edge
   assert.deepEqual(bridgeStatus(c, P(200, 430)), { onBridge: false, fallen: true });
+  assert.deepEqual(bridgeStatus(c, P(200, 200)), { onBridge: false, fallen: false }); // far beside, on asphalt
   assert.deepEqual(bridgeStatus(c, P(350, 400)), { onBridge: false, fallen: false });
   assert.deepEqual(bridgeStatus(c, P(900, 100)), { onBridge: false, fallen: false });
 });

@@ -98,7 +98,8 @@ export function segmentHitsWall(circuit, from, to) {
 
 /**
  * onBridge: along a bridge's length and within width/2 of its centreline.
- * fallen: along a bridge's length but farther than width/2 from the centreline.
+ * fallen: along a bridge's length, farther than width/2 but within `width` of the centreline
+ * (the bounding band); farther points are ordinary track, neither on the bridge nor fallen.
  */
 export function bridgeStatus(circuit, p) {
   let fallen = false;
@@ -107,15 +108,18 @@ export function bridgeStatus(circuit, p) {
     const pts = bridge.points;
     for (let i = 0; i + 1 < pts.length; i++) {
       const c = closestOnSegment(p, pts[i], pts[i + 1]);
-      // Past an end of this segment (and not blended into a neighbour): off the length.
+      // Past an end of the bridge itself: off the length. At interior joints the
+      // clamped distance (to the vertex) is used so bends are covered.
       const unclamped = (p.x - pts[i].x) * (pts[i + 1].x - pts[i].x) + (p.y - pts[i].y) * (pts[i + 1].y - pts[i].y);
       const len2 = (pts[i + 1].x - pts[i].x) ** 2 + (pts[i + 1].y - pts[i].y) ** 2;
-      if (unclamped < 0 || unclamped > len2) continue;
+      if (unclamped < 0 && i === 0) continue;
+      if (unclamped > len2 && i + 2 === pts.length) continue;
       bestDist = Math.min(bestDist, Math.hypot(p.x - c.x, p.y - c.y));
     }
     if (bestDist === Infinity) continue;
     if (bestDist <= bridge.width / 2) return { onBridge: true, fallen: false };
-    fallen = true;
+    // Bounding band: beyond width from the centreline the point is not on this bridge at all.
+    if (bestDist <= bridge.width) fallen = true;
   }
   return { onBridge: false, fallen };
 }

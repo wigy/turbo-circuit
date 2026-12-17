@@ -1,6 +1,7 @@
 // Game bootstrap: draws the circuit, four cars (one keyboard human, three
 // computer drivers) and the helicopter recovery sequence.
 import { FixedStepLoop } from './core/loop.js';
+import audio from './audio/index.js';
 import { CIRCUITS } from './circuits/index.js';
 import { drawCircuit } from './circuits/viewer.js';
 import { distanceToWall } from './circuits/geometry.js';
@@ -135,6 +136,9 @@ window.addEventListener('keydown', (e) => {
   game.handleKey(e.key);
   if (['Enter', ' '].includes(e.key)) e.preventDefault();
 });
+
+// Exposed for manual testing from the console.
+window.audio = audio;
 
 new FixedStepLoop({
   update: (dt) => { game.update(dt); sceneUpdate(dt); },

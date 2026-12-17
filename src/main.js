@@ -10,6 +10,11 @@ import { KEY_SETS } from './input/keysets.js';
 import { steerTarget, stepSteering, stepThrottle } from './input/smoothing.js';
 import { startRecovery, updateRecovery, isRecovering } from './recovery.js';
 import { drawRecovery } from './recovery-render.js';
+import { GameStateMachine } from './core/state.js';
+import { Game } from './core/game.js';
+import { Screens } from './ui/screens.js';
+import { createStubModules } from './modules/stubs.js';
+
 
 const circuit = CIRCUITS[0];
 const canvas = document.getElementById('game');
@@ -47,7 +52,7 @@ world.classify = (x, y, r) => {
 
 let clock = 0;
 
-function update(dt) {
+function sceneUpdate(dt) {
   clock += dt;
   const keys = KEY_SETS[0];
   for (const car of cars) {
@@ -98,7 +103,7 @@ function drawCar(car) {
   ctx.restore();
 }
 
-function render() {
+function sceneRender() {
   // Fit the logical field into the window, keeping its aspect ratio.
   const k = Math.min(canvas.width / screen.W, canvas.height / screen.H);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -116,4 +121,22 @@ function render() {
   ctx.restore();
 }
 
-new FixedStepLoop({ update, render }).start();
+// The game core drives menu/results/shop screens; the track scene (cars and
+// helicopter recovery) runs underneath and is rendered through the renderer module.
+const modules = createStubModules();
+modules.renderer = { render: sceneRender };
+const game = new Game({
+  machine: new GameStateMachine(),
+  modules,
+  screens: new Screens(document),
+});
+
+window.addEventListener('keydown', (e) => {
+  game.handleKey(e.key);
+  if (['Enter', ' '].includes(e.key)) e.preventDefault();
+});
+
+new FixedStepLoop({
+  update: (dt) => { game.update(dt); sceneUpdate(dt); },
+  render: (alpha) => game.render(alpha),
+}).start();

@@ -1,6 +1,6 @@
 import {
   BASE_ACCEL, BASE_MAX, BASE_TURN, DRAG, GRIP, TURN_RAMP_SPEED, TOP_SPEED_TURN_LOSS,
-  OIL_TRACTION_FACTOR, TORNADO_SPIN,
+  OIL_TRACTION_FACTOR, TORNADO_SPIN, TORNADO_SPEED_KEEP,
 } from './constants.js';
 
 function turnScale(speed) {
@@ -11,7 +11,13 @@ function turnScale(speed) {
 
 // Disables steering and throttle input for `duration` seconds; a longer
 // remaining loss is never shortened.
+// A new loss from a tornado also takes 40% of the car's speed, as in hazards.js.
 export function loseControl(car, { duration, source = null }) {
+  if (source === 'tornado' && !(car.controlLossTimer > 1e-9)) {
+    car.speed *= TORNADO_SPEED_KEEP;
+    car.vx *= TORNADO_SPEED_KEEP;
+    car.vy *= TORNADO_SPEED_KEEP;
+  }
   if (duration > (car.controlLossTimer || 0)) {
     car.controlLossTimer = duration;
     car.controlLossKind = source;

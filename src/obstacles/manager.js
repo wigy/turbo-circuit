@@ -2,6 +2,14 @@ import { spawnObstacles } from './spawner.js';
 import { findContacts } from './contact.js';
 import { updateTornado } from './tornado.js';
 
+// Race-loop integration contract (no game loop exists yet; the loop owner wires this):
+//   race start: manager.startRace(raceNumber)
+//   each frame, after car physics: manager.update(dt, activeCars, createPhysicsAdapter(getCars))
+//   draw: drawObstacles(ctx, manager.obstacles, time) after the track, before the cars
+//   race end: manager.clear()
+// ObstacleManager is the single contact/control-loss path (oil 1.2 s, tornado 1.8 s,
+// tornado also costs 40% speed via vehicle loseControl). Do NOT also pass obstacles
+// to stepCars (vehicle/hazards.js applyObstacles), or contacts would trigger twice.
 export const DURATIONS = { oil: 1.2, tornado: 1.8 }; // seconds of lost control
 export const COOLDOWN = 0.5; // s after the effect ends, per car and obstacle
 

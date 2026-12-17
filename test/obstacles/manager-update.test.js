@@ -33,7 +33,7 @@ test('tornado uses 1.8 s', () => {
   assert.deepEqual(calls[0], ['a', { duration: 1.8, source: 'tornado' }]);
 });
 
-test('no contact, no call; destroyed cars are not passed so never trigger', () => {
+test('no contact, no call; an empty (active-only) car list triggers nothing', () => {
   const { m, calls, physics } = setup([oil(1)]);
   m.update(0.1, [car('a', 500, 500)], physics);
   m.update(0.1, [], physics);

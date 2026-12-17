@@ -1,4 +1,4 @@
-// Minimal playable race wiring: one human (slot 0, WASD) against three computer cars.
+// Minimal playable race wiring: 1-3 humans (one key set each) fill the first grid slots; computer cars fill the rest.
 // Race lifecycle for obstacles: startRace on race start, update each tick after car
 // physics, drawObstacles after the track and before the cars, clear on race end.
 import { CIRCUITS, circuitForRace, distanceToWall, bridgeStatus } from './circuits/index.js';
@@ -58,25 +58,27 @@ export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.
     raceNumber: startRaceNumber, time: 0, state: null, manager: null,
     cars: [], race: null, world: null, circuit: null, drivers: {}, human: null,
   };
-  let steer = 0;
-  let throttle = 0;
+  let steer = [];
+  let throttle = [];
 
-  function startRace(raceNumber) {
+  function startRace(raceNumber, humanIds = [0]) {
     const circuit = circuitFor(raceNumber);
     game.raceNumber = raceNumber;
     game.circuit = circuit;
     game.world = createWorld(circuit);
     game.race = createRace({
-      raceNumber, circuit: { ...circuit, checkpoints: checkpointRects(circuit) }, humans: [{ slot: 0, playerId: 'p1' }],
+      raceNumber, circuit: { ...circuit, checkpoints: checkpointRects(circuit) }, humans: humanIds.map((id, slot) => ({ slot, playerId: id })),
     });
-    const ai = createAiField({ raceNumber, activeHumans: 1, line: circuit.racingLine, rng });
+    const ai = createAiField({ raceNumber, activeHumans: humanIds.length, line: circuit.racingLine, rng });
     game.cars = game.race.cars.map((rc, i) => {
       const slot = circuit.grid[i];
       return createCar({ id: rc.carId, x: slot.x, y: slot.y, heading: slot.heading });
     });
     game.drivers = {};
-    ai.forEach((a, i) => { game.drivers[game.cars[i + 1].id] = a.driver; });
-    steer = 0; throttle = 0;
+    ai.forEach((a, i) => { game.drivers[game.cars[i + humanIds.length].id] = a.driver; });
+    game.humanCount = humanIds.length;
+    game.humanIds = [...humanIds];
+    steer = humanIds.map(() => 0); throttle = humanIds.map(() => 0);
     game.manager = new ObstacleManager({ zones: circuit.obstacleZones, rng });
     game.manager.startRace(raceNumber);
   }
@@ -90,10 +92,13 @@ export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.
 
   function update(dt) {
     game.time += dt;
-    const ks = KEY_SETS[0];
-    steer = stepSteering(steer, steerTarget(keys.has(ks.left), keys.has(ks.right)), dt);
-    throttle = stepThrottle(throttle, keys.has(ks.accelerate), dt);
-    const inputs = { [game.cars[0].id]: { steer, throttle } };
+    const inputs = {};
+    for (let i = 0; i < game.humanCount; i++) {
+      const ks = KEY_SETS[game.humanIds[i]] || KEY_SETS[i];
+      steer[i] = stepSteering(steer[i], steerTarget(keys.has(ks.left), keys.has(ks.right)), dt);
+      throttle[i] = stepThrottle(throttle[i], keys.has(ks.accelerate), dt);
+      inputs[game.cars[i].id] = { steer: steer[i], throttle: throttle[i] };
+    }
     const worldView = { obstacles: game.manager.obstacles };
     for (const car of game.cars) {
       const d = game.drivers[car.id];

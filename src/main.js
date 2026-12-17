@@ -23,21 +23,25 @@ addEventListener('blur', () => keys.clear());
 
 // Playable race module (with obstacles) backed by src/game.js; the state machine
 // owns menu, results, shop and game over screens.
-let humanId = null;
+let humanIds = [];
 let finish = null;
 const sim = createGame({
   keys,
   onRaceEnd: (results) => {
     const cb = finish;
     finish = null;
-    if (cb) cb({ [humanId]: results.advancing.length ? 'advance' : 'eliminate' });
+    if (!cb) return;
+    const out = {};
+    for (const id of humanIds) out[id] = 'eliminate';
+    for (const p of results.players) out[p.playerId] = p.advanced ? 'advance' : 'eliminate';
+    cb(out);
   },
 });
 const race = {
   startRace(descriptor, onFinish) {
-    humanId = descriptor.humanIds[0];
+    humanIds = [...descriptor.humanIds];
     finish = onFinish;
-    sim.startRace(descriptor.raceNumber);
+    sim.startRace(descriptor.raceNumber, humanIds);
   },
   update: (dt) => sim.update(dt),
 };

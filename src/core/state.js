@@ -1,5 +1,6 @@
-import { FINAL_RACE, circuitFor } from './constants.js';
+import { FINAL_RACE, MAX_PLAYERS, circuitFor } from './constants.js';
 import { Roster } from './roster.js';
+import { createUpgradeState } from '../../js/upgrades.js';
 
 export const STATES = Object.freeze({
   MENU: 'MENU',
@@ -31,6 +32,9 @@ export class GameStateMachine {
     this.state = STATES.MENU;
     this.raceNumber = 0;
     this.roster = null;
+    // Game-level wrench/upgrade state, indexed by player id. Created at game
+    // start, reset at game over (and when returning to the menu).
+    this.upgrades = null;
     this._listeners = [];
   }
 
@@ -65,6 +69,7 @@ export class GameStateMachine {
     this._require('startGame', STATES.MENU);
     const roster = new Roster(playerCount);
     this.roster = roster;
+    this.upgrades = createUpgradeState(MAX_PLAYERS);
     this.raceNumber = 1;
     this._set(STATES.RACE);
     return this._descriptor();
@@ -76,6 +81,7 @@ export class GameStateMachine {
     let next;
     if (!this.roster.hasActive()) next = STATES.GAME_OVER;
     else next = this.raceNumber === FINAL_RACE ? STATES.VICTORY : STATES.RESULTS;
+    if (next === STATES.GAME_OVER) this.upgrades = createUpgradeState(MAX_PLAYERS);
     this._set(next);
     return this.state;
   }
@@ -94,6 +100,7 @@ export class GameStateMachine {
 
   returnToMenu() {
     this._require('returnToMenu', STATES.GAME_OVER, STATES.VICTORY);
+    this.upgrades = null;
     this._set(STATES.MENU);
   }
 }

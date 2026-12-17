@@ -1,9 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRace, updateRace, getStandings, getCar, getResults, FINAL_RACE, RACE_TIME_LIMIT } from '../src/race/race.js';
+import { createUpgradeState } from '../js/upgrades.js';
 
 const circuit = {
   id: 'sq',
+  racingLine: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }],
   grid: [0, 1, 2, 3].map((i) => ({ x: 5, y: 5 + i * 3, angle: 0 })),
   checkpoints: [
     { x: 0, y: 0, w: 10, h: 10 },
@@ -217,4 +219,41 @@ test('time limit ends the race: finished humans advance, unfinished are eliminat
   const res = getResults(r);
   assert.deepEqual(res.advancing, ['p0']);
   assert.deepEqual(res.eliminated, ['p1']);
+});
+
+test('race places 4 wrenches and collects them for human cars only', async () => {
+  const c = { ...circuit, racingLine: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }] };
+  const r = createRace({ raceNumber: 1, circuit: c, humans: [{ playerId: 0, slot: 0 }] });
+  assert.equal(r.wrenches.length, 4);
+  const s = createUpgradeState(3);
+  updateRace(r, 0.1, { c1: { x: 100, y: 0 } }, s);
+  assert.equal(r.wrenches.filter((w) => w.taken).length, 0);
+  updateRace(r, 0.1, { h0: { x: 100, y: 0, destroyed: true } }, s);
+  assert.equal(s.players[0].wrenches, 0);
+  updateRace(r, 0.1, { h0: { x: 100, y: 0 } }, s);
+  assert.equal(s.players[0].wrenches, 1);
+});
+
+test('createRace throws without a racingLine', () => {
+  const { racingLine, ...noLine } = circuit;
+  assert.throws(() => createRace({ raceNumber: 1, circuit: noLine, humans: [{ playerId: 'p0', slot: 0 }] }));
+});
+
+test('wrench count is credited by player id, not grid slot', () => {
+  const upgrades = createUpgradeState(3);
+  const r1 = createRace({ raceNumber: 1, circuit, humans: [{ playerId: 1, slot: 2 }] });
+  updateRace(r1, 0.1, { h2: { x: 100, y: 0 } }, upgrades);
+  assert.equal(upgrades.players[1].wrenches, 1);
+  assert.equal(upgrades.players[2].wrenches, 0);
+  // same player in a different slot next race keeps their count
+  const r2 = createRace({ raceNumber: 2, circuit, humans: [{ playerId: 1, slot: 0 }] });
+  assert.equal(r2.wrenches.length, 4);
+  updateRace(r2, 0.1, { h0: { x: 0, y: 100 } }, upgrades);
+  assert.equal(upgrades.players[1].wrenches, 2);
+});
+
+test('wrenches use the circuit wrenchSpawns when available', () => {
+  const spawns = [0, 1, 2, 3, 4, 5, 6, 7].map((i) => ({ x: 200 + i, y: 300 }));
+  const r = createRace({ raceNumber: 1, circuit: { ...circuit, wrenchSpawns: spawns }, humans: [{ playerId: 0, slot: 0 }] });
+  assert.deepEqual(r.wrenches.map((w) => w.x), [200, 202, 204, 206]);
 });

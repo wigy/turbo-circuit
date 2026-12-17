@@ -1,0 +1,16 @@
+// Units: pixels and seconds; heading in radians (0 = +x, y grows downward).
+export const DT = 1 / 60;
+export const BASE_MAX = 240; // px/s
+export const BASE_ACCEL = 160; // px/s^2
+export const DRAG = 60; // px/s^2
+export const BASE_TURN = 2.5; // rad/s
+export const GRIP = 8; // lateral grip, 1/s
+export const TURN_RAMP_SPEED = 40; // px/s below which turning is reduced
+export const TOP_SPEED_TURN_LOSS = 0.4; // fraction of turn rate lost at BASE_MAX
+export const DEFAULT_STATS = Object.freeze({ traction: 1, acceleration: 1, topSpeed: 1 });
+export const CAR_RADIUS = 8; // px
+export const DESTROY_SPEED_RATIO = 0.6; // of BASE_MAX, absolute (not scaled by upgrades)
+export const DESTROY_SPEED = Math.round(BASE_MAX * DESTROY_SPEED_RATIO * 1e6) / 1e6; // 144 px/s
+export const WALL_RESTITUTION = 0.3;
+export const WALL_TANGENT_KEEP = 0.9;
+export const CAR_RESTITUTION = 0.5;

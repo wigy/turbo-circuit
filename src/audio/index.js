@@ -18,6 +18,8 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   };
   events.forEach((ev) => window.addEventListener(ev, unlockOnce, true));
 
+  document.addEventListener('visibilitychange', () => audio.setPaused(document.hidden));
+
   const label = document.createElement('div');
   label.id = 'audio-muted';
   label.textContent = 'MUTED';

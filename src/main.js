@@ -15,6 +15,8 @@ import { GameStateMachine } from './core/state.js';
 import { Game } from './core/game.js';
 import { Screens } from './ui/screens.js';
 import { createStubModules } from './modules/stubs.js';
+import { createEmitter } from './core/events.js';
+import { bindAudio } from './audio/bindings.js';
 
 
 const circuit = CIRCUITS[0];
@@ -51,6 +53,10 @@ world.classify = (x, y, r) => {
   return { type: 'wall', nx: nx / len, ny: ny / len, depth: r - d };
 };
 
+const audioEvents = createEmitter();
+const audioBinding = bindAudio({ audio, events: audioEvents });
+let raceActive = false; // game events are only announced during a race
+
 let clock = 0;
 
 function sceneUpdate(dt) {
@@ -77,11 +83,14 @@ function sceneUpdate(dt) {
   const inputs = Object.fromEntries(cars.map((c) => [c.id, c.input]));
   const events = stepCars({ cars, inputs, world, dt });
   for (const ev of events) {
+    if (raceActive && ev.type === 'controlLost') audioEvents.emit('controlLost', ev);
     if (ev.type !== 'destroyed') continue;
+    if (raceActive) audioEvents.emit('carDestroyed', ev);
     const car = cars.find((c) => c.id === ev.carId);
     car.angle = car.heading;
     startRecovery(car, track, cars, clock);
     car.recovery.screen = screen;
+    if (raceActive) audioEvents.emit('helicopterStart', { carId: car.id });
   }
 }
 
@@ -126,6 +135,16 @@ function sceneRender() {
 // helicopter recovery) runs underneath and is rendered through the renderer module.
 const modules = createStubModules();
 modules.renderer = { render: sceneRender };
+modules.audio = {
+  onStateChange(state) {
+    const wasRace = raceActive;
+    raceActive = state === 'RACE';
+    audioEvents.emit('stateChange', state);
+    if (raceActive) audioEvents.emit('raceStart', { state });
+    // The results screen plays its own sting; other exits announce the finish.
+    else if (wasRace && state !== 'RESULTS') audioEvents.emit('raceFinish', { state });
+  },
+};
 const game = new Game({
   machine: new GameStateMachine(),
   modules,
@@ -140,7 +159,12 @@ window.addEventListener('keydown', (e) => {
 // Exposed for manual testing from the console.
 window.audio = audio;
 
+audioEvents.emit('stateChange', game.machine.state);
+
 new FixedStepLoop({
   update: (dt) => { game.update(dt); sceneUpdate(dt); },
-  render: (alpha) => game.render(alpha),
+  render: (alpha) => {
+    game.render(alpha);
+    audioBinding.updateAudio({ state: game.machine.state, cars });
+  },
 }).start();

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { effects } from './effects.js';
+import { effects } from '../../src/audio/effects.js';
 import { createFakeContext } from './fake-context.js';
 
 const names = ['crash', 'gateOpen', 'gateClose', 'pickup', 'helicopter', 'slip', 'raceStart', 'raceFinish', 'upgrade'];

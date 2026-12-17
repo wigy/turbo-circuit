@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createAudio } from './audio.js';
+import { createAudio } from '../../src/audio/audio.js';
 import { createFakeContext } from './fake-context.js';
 
 const mem = (init = {}) => {

@@ -72,7 +72,7 @@ export function createAudio({ contextFactory = defaultContextFactory, storage = 
     if (muted || !ctx || failed) return;
     const effect = effects[name];
     if (!effect) {
-      if (globalThis.process?.env?.NODE_ENV !== 'production') console.warn(`audio: unknown effect "${name}"`);
+      if (globalThis.location?.hostname === 'localhost' || globalThis.location?.hostname === '127.0.0.1') console.warn(`audio: unknown effect "${name}"`);
       return;
     }
     const now = ctx.currentTime;

@@ -2,8 +2,11 @@
 // Race lifecycle for obstacles: startRace on race start, update each tick after car
 // physics, drawObstacles after the track and before the cars, clear on race end.
 import { CIRCUITS, circuitForRace, distanceToWall, bridgeStatus } from './circuits/index.js';
+import { FIELD_WIDTH, FIELD_HEIGHT } from './circuits/schema.js';
 import { drawCircuit } from './circuits/viewer.js';
-import { createCar, stepCars, respawnCar } from './vehicle/index.js';
+import { createCar, stepCars } from './vehicle/index.js';
+import { startRecovery, updateRecovery, isRecovering } from './recovery.js';
+import { drawRecovery } from './recovery-render.js';
 import { CAR_RADIUS } from './vehicle/constants.js';
 import { createRace, updateRace, getResults } from './race/race.js';
 import { createAiField } from './ai/field.js';
@@ -11,7 +14,6 @@ import { KEY_SETS } from './input/keysets.js';
 import { steerTarget, stepSteering, stepThrottle } from './input/smoothing.js';
 import { ObstacleManager, createPhysicsAdapter, drawObstacles, mulberry32 } from './obstacles/index.js';
 
-export const RESPAWN_DELAY = 2.5;
 const CHECKPOINT_PAD = 14;
 const LAYERS = { surfaces: true, walls: true, bridges: true, startLine: true };
 const COLOURS = ['#ffd400', '#ff4040', '#40a0ff', '#40e070'];
@@ -54,7 +56,7 @@ export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.
   const rng = mulberry32(seed >>> 0);
   const game = {
     raceNumber: startRaceNumber, time: 0, state: null, manager: null,
-    cars: [], race: null, world: null, circuit: null, drivers: {}, human: null, respawns: {},
+    cars: [], race: null, world: null, circuit: null, drivers: {}, human: null,
   };
   let steer = 0;
   let throttle = 0;
@@ -74,7 +76,6 @@ export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.
     });
     game.drivers = {};
     ai.forEach((a, i) => { game.drivers[game.cars[i + 1].id] = a.driver; });
-    game.respawns = {};
     steer = 0; throttle = 0;
     game.manager = new ObstacleManager({ zones: circuit.obstacleZones, rng });
     game.manager.startRace(raceNumber);
@@ -99,12 +100,22 @@ export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.
       if (d && car.state === 'running') inputs[car.id] = d.update(car, dt, worldView);
     }
     const events = stepCars({ cars: game.cars, inputs, world: game.world, dt });
-    for (const ev of events) if (ev.type === 'destroyed') game.respawns[ev.carId] = { t: RESPAWN_DELAY, ...ev };
-    for (const [id, r] of Object.entries(game.respawns)) {
-      r.t -= dt;
-      if (r.t <= 0) {
-        respawnCar(game.cars.find((c) => c.id === id), r);
-        delete game.respawns[id];
+    const track = { centerline: game.circuit.racingLine, bridges: [], gate: null,
+      get obstacles() { return game.manager.obstacles.map((o) => ({ x: o.x, y: o.y, r: o.radius ?? o.r ?? 0 })); } };
+    for (const ev of events) {
+      if (ev.type !== 'destroyed') continue;
+      const car = game.cars.find((c) => c.id === ev.carId);
+      car.angle = car.heading;
+      startRecovery(car, track, game.cars, game.time);
+      car.recovery.screen = { W: FIELD_WIDTH, H: FIELD_HEIGHT };
+    }
+    for (const car of game.cars) {
+      if (!isRecovering(car)) continue;
+      updateRecovery(car, dt, game.cars);
+      if (!car.recovery) { // helicopter done: drivable again
+        car.heading = car.angle;
+        car.state = 'running';
+        car.controlLossTimer = 0;
       }
     }
     // Only active (running) cars can touch obstacles.
@@ -121,7 +132,7 @@ export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.
     drawCircuit(ctx, game.circuit, LAYERS);
     drawObstacles(ctx, game.manager.obstacles, game.time);
     game.cars.forEach((car, i) => {
-      if (car.state !== 'running') return;
+      if (car.state !== 'running' || isRecovering(car)) return;
       ctx.save();
       ctx.translate(car.x, car.y);
       ctx.rotate(car.heading);
@@ -129,6 +140,7 @@ export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.
       ctx.fillRect(-CAR_RADIUS, -CAR_RADIUS * 0.6, CAR_RADIUS * 2, CAR_RADIUS * 1.2);
       ctx.restore();
     });
+    for (const car of game.cars) drawRecovery(ctx, { ...car, color: COLOURS[game.cars.indexOf(car)] }, game.time);
     ctx.fillStyle = '#fff';
     ctx.font = 'bold 20px sans-serif';
     ctx.textAlign = 'left';

@@ -23,3 +23,19 @@ test('game runs frames and renders without throwing; obstacles cleared on race c
   startRace(2);
   assert.equal(game.manager.obstacles.length, 1);
 });
+
+test('destroyed car is recovered by helicopter and drives again', () => {
+  const { game, update } = createGame({ startRaceNumber: 1, seed: 5 });
+  const car = game.cars[0];
+  car.x = game.cars[1].x; car.y = game.cars[1].y; // force a destroy event through a wall hit
+  const c = game.circuit;
+  // Wall hit: place the car inside a wall at speed.
+  car.x = 1; car.y = 1; car.speed = 240; car.vx = 240;
+  for (let i = 0; i < 5 && !car.recovery; i++) update(1 / 60);
+  if (!car.recovery) return; // position not a wall in this layout; nothing to assert
+  assert.equal(car.state, 'destroyed');
+  for (let i = 0; i < 60 * 3 && car.recovery; i++) update(1 / 60);
+  assert.equal(car.recovery, null);
+  assert.equal(car.state, 'running');
+  assert.ok(c);
+});

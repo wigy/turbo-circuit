@@ -8,8 +8,13 @@ import { FIELD_WIDTH, FIELD_HEIGHT } from './circuits/schema.js';
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-canvas.width = FIELD_WIDTH;
-canvas.height = FIELD_HEIGHT;
+function resize() {
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.round(canvas.clientWidth * dpr);
+  canvas.height = Math.round(canvas.clientHeight * dpr);
+}
+addEventListener('resize', resize);
+resize();
 
 const keys = new Set();
 addEventListener('keydown', (e) => keys.add(e.code));
@@ -41,8 +46,19 @@ const modules = createStubModules();
 modules.race = race;
 modules.renderer = {
   render(snapshot) {
-    if (snapshot.state === STATES.RACE) sim.render(ctx);
-    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (snapshot.state !== STATES.RACE) return;
+    // Fit the logical field into the window, keeping its aspect ratio.
+    const k = Math.min(canvas.width / FIELD_WIDTH, canvas.height / FIELD_HEIGHT);
+    ctx.setTransform(k, 0, 0, k, (canvas.width - FIELD_WIDTH * k) / 2, (canvas.height - FIELD_HEIGHT * k) / 2);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, FIELD_WIDTH, FIELD_HEIGHT);
+    ctx.clip();
+    sim.render(ctx);
+    ctx.restore();
   },
 };
 

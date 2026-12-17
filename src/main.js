@@ -150,7 +150,7 @@ game.machine.onChange((state) => {
 
 window.addEventListener('keydown', (e) => {
   game.handleKey(e.key);
-  game.handleCode(e.code);
+  game.handleCode(e.code, e.repeat);
   if (['Enter', ' '].includes(e.key)) e.preventDefault();
 });
 

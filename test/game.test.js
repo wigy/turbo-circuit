@@ -121,10 +121,23 @@ test('shop continues after 30 seconds and keys are ignored outside the shop', ()
   const { game, machine, finish } = setup();
   game.handleKey('1'); game.handleKey('Enter');
   game.handleCode('KeyW');
+  assert.equal(machine.state, STATES.RACE);
   finish({ 0: 'advance' });
   game.handleKey('Enter');
   game.update(29);
   assert.equal(machine.state, STATES.SHOP);
   game.update(1);
   assert.equal(machine.state, STATES.RACE);
+});
+
+test('auto-repeated key events are ignored in the shop', () => {
+  const { game, machine, finish } = setup();
+  game.handleKey('1'); game.handleKey('Enter');
+  finish({ 0: 'advance' });
+  game.handleKey('Enter');
+  const before = JSON.stringify(game.shop);
+  game.handleCode('KeyD', true);
+  game.handleCode('KeyW', true);
+  assert.equal(JSON.stringify(game.shop), before);
+  assert.equal(machine.state, STATES.SHOP);
 });

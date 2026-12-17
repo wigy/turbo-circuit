@@ -63,8 +63,8 @@ export class Game {
   }
 
   /** Physical key code (KeyboardEvent.code); drives the shop with each player's Driver Input keys. */
-  handleCode(code) {
-    if (this.machine.state !== STATES.SHOP || !this.shop) return;
+  handleCode(code, repeat = false) {
+    if (repeat || this.machine.state !== STATES.SHOP || !this.shop) return;
     for (const panel of this.shop.panels) {
       const keys = KEY_SETS[panel.playerIndex];
       const action = code === keys.left ? 'left' : code === keys.right ? 'right' : code === keys.accelerate ? 'accelerate' : null;

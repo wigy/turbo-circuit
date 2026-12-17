@@ -218,3 +218,17 @@ test('time limit ends the race: finished humans advance, unfinished are eliminat
   assert.deepEqual(res.advancing, ['p0']);
   assert.deepEqual(res.eliminated, ['p1']);
 });
+
+test('race places 4 wrenches and collects them for human cars only', async () => {
+  const { createUpgradeState } = await import('../js/upgrades.js');
+  const c = { ...circuit, racingLine: [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 100 }, { x: 0, y: 100 }] };
+  const r = createRace({ raceNumber: 1, circuit: c, humans: [{ playerId: 'p0', slot: 0 }] });
+  assert.equal(r.wrenches.length, 4);
+  const s = createUpgradeState(3);
+  updateRace(r, 0.1, { c1: { x: 100, y: 0 } }, s);
+  assert.equal(r.wrenches.filter((w) => w.taken).length, 0);
+  updateRace(r, 0.1, { h0: { x: 100, y: 0, destroyed: true } }, s);
+  assert.equal(s.players[0].wrenches, 0);
+  updateRace(r, 0.1, { h0: { x: 100, y: 0 } }, s);
+  assert.equal(s.players[0].wrenches, 1);
+});

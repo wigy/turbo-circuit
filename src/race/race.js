@@ -2,7 +2,7 @@
  * Race Management API (pure data module; the game core polls it, no events).
  *
  *   createRace({ raceNumber, circuit, humans }) -> race
- *   updateRace(race, dt, positions)  advance one tick; no-op once race.finished
+ *   updateRace(race, dt, positions, upgradeState?)  advance one tick (collects wrenches when upgradeState given); no-op once race.finished
  *   getStandings(race) -> [carId...] live order
  *   getResults(race)   -> results, only valid when race.finished (throws otherwise)
  *
@@ -19,6 +19,8 @@
  *   carId, place, advanced }], advancing, eliminated, gameWon }
  * gameWon: raceNumber === FINAL_RACE and at least one human advanced.
  */
+import { placeWrenches, collectWrenches, PICKUP_RADIUS } from '../../js/wrenches.js';
+
 export const FINAL_RACE = 85;
 export const RACE_TIME_LIMIT = 300;
 const TOTAL_LAPS = 3;
@@ -49,7 +51,9 @@ export function createRace({ raceNumber, circuit, humans } = {}) {
       finishPlace: null,
     });
   }
-  return { raceNumber, circuitId: circuit.id, circuit, totalLaps: TOTAL_LAPS, time: 0, finished: false, cars, finishOrder: [] };
+  const line = circuit.racingLine;
+  const wrenches = Array.isArray(line) && line.length >= 2 ? placeWrenches(line, 4) : [];
+  return { raceNumber, circuitId: circuit.id, circuit, totalLaps: TOTAL_LAPS, time: 0, finished: false, cars, finishOrder: [], wrenches };
 }
 
 export function getCar(race, carId) {
@@ -60,10 +64,21 @@ function inside(cp, p) {
   return p.x >= cp.x && p.x <= cp.x + cp.w && p.y >= cp.y && p.y <= cp.y + cp.h;
 }
 
-export function updateRace(race, dt, positions) {
+export function updateRace(race, dt, positions, upgradeState) {
   if (race.finished) return race;
   race.time += dt;
   race.lastPositions = { ...race.lastPositions, ...positions };
+  if (upgradeState && race.wrenches) {
+    // positions[carId] may carry `destroyed: true`; destroyed cars collect nothing.
+    const cars = race.cars.filter((c) => positions && positions[c.carId]).map((c) => ({
+      kind: c.kind,
+      playerIndex: c.gridIndex,
+      x: positions[c.carId].x,
+      y: positions[c.carId].y,
+      state: positions[c.carId].destroyed ? 'destroyed' : undefined,
+    }));
+    collectWrenches(race.wrenches, cars, PICKUP_RADIUS, upgradeState);
+  }
   const cps = race.circuit.checkpoints;
   const newlyFinished = [];
   for (const car of race.cars) {

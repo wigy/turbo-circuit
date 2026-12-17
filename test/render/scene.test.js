@@ -9,7 +9,7 @@ function fakeCtx() {
     set: () => true,
   });
 }
-const gate = { x1: 0, y1: 0, x2: 0, y2: 100 };
+const gate = { a: { x: 0, y: 0 }, b: { x: 0, y: 100 }, shortcut: { a: { x: 0, y: 0 }, b: { x: 0, y: 100 } } };
 
 test('gate draws differently open and closed', () => {
   const a = fakeCtx(); const b = fakeCtx();
@@ -17,6 +17,7 @@ test('gate draws differently open and closed', () => {
   drawGate(b, gate, false);
   assert.notDeepEqual(a.calls, b.calls);
   assert.ok(a.calls.includes('arc'));
+  assert.ok(!b.calls.includes('arc'));
   assert.ok(b.calls.includes('lineTo'));
 });
 test('walls: one stroke per wall', () => {
@@ -27,6 +28,7 @@ test('walls: one stroke per wall', () => {
 });
 test('bridges: one deck per bridge', () => {
   const c = fakeCtx();
-  drawBridges(c, [{ x: 1, y: 1, width: 10, height: 5 }, { x: 5, y: 5, width: 10, height: 5 }]);
-  assert.equal(c.calls.filter((x) => x === 'fillRect').length, 2);
+  const br = (y) => ({ points: [{ x: 0, y }, { x: 50, y }], width: 10 });
+  drawBridges(c, [br(1), br(5)]);
+  assert.equal(c.calls.filter((x) => x === 'fill').length, 2);
 });

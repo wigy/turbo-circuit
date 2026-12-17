@@ -1,16 +1,18 @@
 import { createRenderer } from './renderer.js';
 
 // Placeholder circuit until the Circuits module supplies real data.
+const P = (x, y) => ({ x, y });
+const ring = [P(160, 120), P(1120, 120), P(1120, 600), P(160, 600)];
 const demo = {
-  width: 960, height: 720,
-  track: {
-    outline: [{ x: 120, y: 120 }, { x: 840, y: 120 }, { x: 840, y: 600 }, { x: 120, y: 600 }],
-    infield: [{ x: 280, y: 260 }, { x: 680, y: 260 }, { x: 680, y: 460 }, { x: 280, y: 460 }],
-  },
-  walls: [{ points: [{ x: 120, y: 120 }, { x: 840, y: 120 }, { x: 840, y: 600 }, { x: 120, y: 600 }], closed: true }],
-  bridges: [{ x: 480, y: 360, width: 120, height: 60, angle: 0 }],
-  gate: { x1: 480, y1: 260, x2: 480, y2: 460 },
-  startLine: { x1: 300, y1: 120, x2: 300, y2: 260 },
+  width: 1280, height: 720,
+  surfaces: [
+    { type: 'asphalt', polygon: ring },
+    { type: 'grass', polygon: [P(360, 260), P(920, 260), P(920, 460), P(360, 460)] },
+  ],
+  walls: [{ points: ring, closed: true }],
+  bridges: [{ points: [P(540, 360), P(740, 360)], width: 70 }],
+  gate: { a: P(640, 260), b: P(640, 460), shortcut: { a: P(640, 260), b: P(640, 460) } },
+  startLine: { a: P(400, 120), b: P(400, 260), direction: 0 },
 };
 
 const canvas = document.getElementById('game');

@@ -23,3 +23,44 @@ test('draw clears then calls scene functions in order', () => {
   assert.deepEqual(order, ['track', 'walls', 'bridges', 'start', 'gate']);
   assert.ok(log.indexOf('clearRect') < log.indexOf('track'));
 });
+
+test('draws a Circuits-schema circuit with finite coordinates on the 1280x720 field', async () => {
+  const { validateCircuit } = await import('../../src/circuits/schema.js');
+  const P = (x, y) => ({ x, y });
+  const sq = [P(100, 100), P(200, 100), P(200, 200), P(100, 200)];
+  const circuit = {
+    id: 'f', name: 'F', width: 1280, height: 720,
+    surfaces: [{ type: 'asphalt', polygon: sq }],
+    walls: [{ points: [P(0, 0), P(1280, 0)], closed: false }],
+    bridges: [{ points: [P(300, 300), P(400, 300)], width: 40 }],
+    startLine: { a: P(500, 100), b: P(500, 200), direction: 0 },
+    grid: [0, 1, 2, 3].map((i) => ({ x: 480 - i * 20, y: 150, heading: 0 })),
+    checkpoints: [600, 700, 800].map((x) => ({ a: P(x, 100), b: P(x, 200) })),
+    gate: { a: P(900, 100), b: P(900, 200), shortcut: { a: P(950, 100), b: P(950, 200) } },
+    racingLine: Array.from({ length: 8 }, (_, i) => ({ x: 100 + i * 50, y: 300, speed: 0.5 })),
+    obstacleZones: [{ polygon: sq, kinds: ['oil'] }],
+    wrenchSpawns: Array.from({ length: 6 }, (_, i) => P(100 + i * 10, 400)),
+  };
+  assert.deepEqual(validateCircuit(circuit), []);
+  const log = [];
+  const ctx = new Proxy({}, {
+    get: (t, k) => (...a) => { log.push([k, a]); },
+    set: () => true,
+  });
+  const canvas = { width: 0, height: 0, getContext: () => ctx };
+  const r = createRenderer(canvas, { window: { innerWidth: 1280, innerHeight: 720, devicePixelRatio: 1 } });
+  for (const open of [false, true]) {
+    log.length = 0;
+    r.draw({ circuit, gate: { open } });
+    const names = log.map(([k]) => k);
+    assert.ok(names.includes('fill'));
+    assert.ok(names.includes('arc') === open);
+    for (const [, args] of log) for (const v of args) {
+      if (typeof v === 'number') assert.ok(Number.isFinite(v));
+    }
+    const sc = log.find(([k]) => k === 'scale');
+    assert.deepEqual(sc[1], [1, 1]);
+    assert.ok(log.some(([k, a]) => k === 'moveTo' && a[0] === 500 && a[1] === 100)); // start line
+    assert.ok(log.some(([k, a]) => k === 'moveTo' && a[0] === 900 && a[1] === 100) || open); // gate
+  }
+});

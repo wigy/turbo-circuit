@@ -1,4 +1,4 @@
-export const WORLD_WIDTH = 960;
+export const WORLD_WIDTH = 1280;
 export const WORLD_HEIGHT = 720;
 
 /** Largest scale that fits the world in the window, centred (letterbox). */

@@ -3,7 +3,7 @@ import { theme } from './theme.js';
 import * as scene from './scene.js';
 
 /**
- * frame = { circuit: {width?, height?, track, walls, bridges, gate, startLine}, gate: {open} }
+ * frame = { circuit: {width?, height?, surfaces, walls, bridges, gate, startLine}, gate: {open} }
  * The renderer only reads the frame.
  */
 export function createRenderer(canvas, deps = {}) {
@@ -40,7 +40,7 @@ export function createRenderer(canvas, deps = {}) {
     ctx.scale(vp.scale, vp.scale);
     ctx.fillStyle = theme.grass;
     ctx.fillRect(0, 0, world.w, world.h);
-    s.drawTrack(ctx, c.track);
+    s.drawTrack(ctx, c.surfaces);
     s.drawWalls(ctx, c.walls);
     s.drawBridges(ctx, c.bridges);
     s.drawStartLine(ctx, c.startLine);

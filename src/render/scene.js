@@ -6,22 +6,18 @@ function pathPoints(ctx, pts, close) {
   if (close) ctx.closePath();
 }
 
-/** circuit.track = { outline: [{x,y}], infield?: [{x,y}] } */
-export function drawTrack(ctx, track) {
-  if (!track || !track.outline || track.outline.length < 2) return;
-  pathPoints(ctx, track.outline, true);
-  ctx.fillStyle = theme.track;
-  ctx.fill();
-  ctx.strokeStyle = theme.trackEdge;
-  ctx.lineWidth = theme.trackEdgeWidth;
-  ctx.stroke();
-  if (track.infield && track.infield.length > 2) {
-    pathPoints(ctx, track.infield, true);
-    ctx.fillStyle = theme.infield;
+/** surfaces = [{type: 'asphalt'|'grass'|'sand'|'gravel', polygon: [{x,y}]}]; drawn in order, filled by type. */
+export function drawTrack(ctx, surfaces) {
+  for (const surf of surfaces || []) {
+    if (!surf.polygon || surf.polygon.length < 3) continue;
+    pathPoints(ctx, surf.polygon, true);
+    ctx.fillStyle = theme.surfaces[surf.type] || theme.track;
     ctx.fill();
-    ctx.strokeStyle = theme.trackEdge;
-    ctx.lineWidth = theme.trackEdgeWidth;
-    ctx.stroke();
+    if (surf.type === 'asphalt') {
+      ctx.strokeStyle = theme.trackEdge;
+      ctx.lineWidth = theme.trackEdgeWidth;
+      ctx.stroke();
+    }
   }
 }
 
@@ -36,55 +32,73 @@ export function drawWalls(ctx, walls) {
   }
 }
 
-/** bridges = [{x,y,width,height,angle?}] centred rectangles; deck along width, rails on long sides. */
+function offsetSide(pts, d) {
+  return pts.map((p, i) => {
+    const a = pts[Math.max(0, i - 1)];
+    const b = pts[Math.min(pts.length - 1, i + 1)];
+    const len = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    return { x: p.x + (-(b.y - a.y) / len) * d, y: p.y + ((b.x - a.x) / len) * d };
+  });
+}
+
+/** bridges = [{points: [{x,y}], width}] centreline with width; deck filled once, rails on both sides. */
 export function drawBridges(ctx, bridges) {
   for (const b of bridges || []) {
-    ctx.save();
-    ctx.translate(b.x, b.y);
-    ctx.rotate(b.angle || 0);
-    const hw = b.width / 2;
-    const hh = b.height / 2;
+    if (!b.points || b.points.length < 2) continue;
+    const left = offsetSide(b.points, b.width / 2);
+    const right = offsetSide(b.points, -b.width / 2);
+    pathPoints(ctx, [...left, ...right.reverse()], true);
     ctx.fillStyle = theme.bridgeDeck;
-    ctx.fillRect(-hw, -hh, b.width, b.height);
+    ctx.fill();
+    ctx.strokeStyle = theme.bridgeDeckEdge;
+    ctx.lineWidth = theme.bridgeDeckEdgeWidth;
+    ctx.stroke();
     ctx.strokeStyle = theme.bridgeRail;
     ctx.lineWidth = theme.bridgeRailWidth;
-    ctx.beginPath();
-    ctx.moveTo(-hw, -hh);
-    ctx.lineTo(hw, -hh);
-    ctx.moveTo(-hw, hh);
-    ctx.lineTo(hw, hh);
-    ctx.stroke();
-    ctx.restore();
+    for (const side of [left, offsetSide(b.points, -b.width / 2)]) {
+      pathPoints(ctx, side, false);
+      ctx.stroke();
+    }
   }
 }
 
-/** line = {x1,y1,x2,y2} */
+/** line = {a: {x,y}, b: {x,y}} */
 export function drawStartLine(ctx, line) {
   if (!line) return;
   ctx.beginPath();
-  ctx.moveTo(line.x1, line.y1);
-  ctx.lineTo(line.x2, line.y2);
+  ctx.moveTo(line.a.x, line.a.y);
+  ctx.lineTo(line.b.x, line.b.y);
   ctx.strokeStyle = theme.startLine;
   ctx.lineWidth = theme.startLineWidth;
   ctx.stroke();
 }
 
-/** Closed: solid wall segment. Open: gap with green markers at both ends. */
+/** gate = {a, b, shortcut}. Closed: solid wall segment. Open: dashed guide with green markers at both ends. */
 export function drawGate(ctx, gate, open) {
   if (!gate) return;
+  const { a, b } = gate;
   if (!open) {
     ctx.beginPath();
-    ctx.moveTo(gate.x1, gate.y1);
-    ctx.lineTo(gate.x2, gate.y2);
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
     ctx.strokeStyle = theme.gateClosed;
     ctx.lineWidth = theme.gateClosedWidth;
     ctx.stroke();
     return;
   }
+  ctx.save();
+  ctx.setLineDash([8, 8]);
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.strokeStyle = theme.gateOpenGuide;
+  ctx.lineWidth = theme.gateOpenGuideWidth;
+  ctx.stroke();
+  ctx.restore();
   ctx.fillStyle = theme.gateOpenMarker;
-  for (const [x, y] of [[gate.x1, gate.y1], [gate.x2, gate.y2]]) {
+  for (const p of [a, b]) {
     ctx.beginPath();
-    ctx.arc(x, y, theme.gateMarkerRadius, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, theme.gateMarkerRadius, 0, Math.PI * 2);
     ctx.fill();
   }
 }

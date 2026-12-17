@@ -1,3 +1,26 @@
+/*
+ * Race Management API (pure data module; the game core polls it, no events).
+ *
+ *   createRace({ raceNumber, circuit, humans }) -> race
+ *   updateRace(race, dt, positions)  advance one tick; no-op once race.finished
+ *   getStandings(race) -> [carId...] live order
+ *   getResults(race)   -> results, only valid when race.finished (throws otherwise)
+ *
+ * Readable race state: raceNumber, circuitId, totalLaps, time, finished,
+ *   endTime (set when finished), finishOrder [carId...], and per car:
+ *   carId, kind ('human'|'computer'), playerId, gridIndex, lap,
+ *   nextCheckpoint, finishTime, finishPlace (1..4 or null).
+ *
+ * The race ends when the last computer car finishes, or when the
+ * RACE_TIME_LIMIT (5 minutes) is reached. A human advances iff they finished
+ * ahead of the last computer car; unfinished computer cars at the time limit
+ * count as behind every finished human. Unfinished humans are eliminated.
+ * results: { raceNumber, circuitId, finishOrder, players: [{ playerId, slot,
+ *   carId, place, advanced }], advancing, eliminated, gameWon }
+ * gameWon: raceNumber === FINAL_RACE and at least one human advanced.
+ */
+export const FINAL_RACE = 85;
+export const RACE_TIME_LIMIT = 300;
 const TOTAL_LAPS = 3;
 const CARS = 4;
 
@@ -38,6 +61,7 @@ function inside(cp, p) {
 }
 
 export function updateRace(race, dt, positions) {
+  if (race.finished) return race;
   race.time += dt;
   race.lastPositions = { ...race.lastPositions, ...positions };
   const cps = race.circuit.checkpoints;
@@ -61,7 +85,35 @@ export function updateRace(race, dt, positions) {
     race.finishOrder.push(car.carId);
     car.finishPlace = race.finishOrder.length;
   }
+  const computers = race.cars.filter((c) => c.kind === 'computer');
+  if (computers.every((c) => c.finishPlace !== null) || race.time >= RACE_TIME_LIMIT) {
+    race.finished = true;
+    race.endTime = race.time;
+  }
   return race;
+}
+
+export function getResults(race) {
+  if (!race.finished) throw new Error('race is not finished');
+  const computers = race.cars.filter((c) => c.kind === 'computer');
+  // An unfinished computer car (time limit) is behind every finished human.
+  const lastComputer = Math.max(...computers.map((c) => (c.finishPlace === null ? Infinity : c.finishPlace)));
+  const players = race.cars.filter((c) => c.kind === 'human').map((c) => ({
+    playerId: c.playerId,
+    slot: c.gridIndex,
+    carId: c.carId,
+    place: c.finishPlace,
+    advanced: c.finishPlace !== null && c.finishPlace < lastComputer,
+  }));
+  return {
+    raceNumber: race.raceNumber,
+    circuitId: race.circuitId,
+    finishOrder: [...race.finishOrder],
+    players,
+    advancing: players.filter((p) => p.advanced).map((p) => p.playerId),
+    eliminated: players.filter((p) => !p.advanced).map((p) => p.playerId),
+    gameWon: race.raceNumber === FINAL_RACE && players.some((p) => p.advanced),
+  };
 }
 
 export function getStandings(race) {

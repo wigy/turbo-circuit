@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createRace, updateRace, getStandings, getCar } from '../src/race/race.js';
+import { createRace, updateRace, getStandings, getCar, getResults, FINAL_RACE, RACE_TIME_LIMIT } from '../src/race/race.js';
 
 const circuit = {
   id: 'sq',
@@ -115,4 +115,106 @@ test('finished cars stop progressing', () => {
   assert.equal(c.lap, 3);
   assert.equal(c.finishTime, t);
   assert.deepEqual(r.finishOrder, ['h0']);
+});
+
+// drive cars through 3 laps one after another, in the given order
+const finishInOrder = (race, ids) => { for (const id of ids) { lap(race, id); lap(race, id); lap(race, id); } };
+const mkN = (slots, raceNumber = 1) => createRace({ raceNumber, circuit, humans: slots.map((s) => ({ playerId: 'p' + s, slot: s })) });
+
+test('race ends only when the last computer car finishes', () => {
+  const r = mkN([0, 1]);
+  finishInOrder(r, ['h0', 'h1', 'c2']);
+  assert.equal(r.finished, false);
+  assert.throws(() => getResults(r));
+  lap(r, 'c3'); lap(r, 'c3');
+  assert.equal(r.finished, false);
+  lap(r, 'c3');
+  assert.equal(r.finished, true);
+  assert.equal(r.endTime, r.time);
+});
+
+test('all cars finishing in the same update ends the race', () => {
+  const r = mkN([0, 1]);
+  for (let l = 0; l < 3; l++) for (const i of [1, 2, 3, 0]) {
+    updateRace(r, 1, { h0: at(i), h1: at(i), c2: at(i), c3: at(i) });
+  }
+  assert.equal(r.finished, true);
+  const res = getResults(r);
+  assert.deepEqual(res.advancing, ['p0', 'p1']);
+});
+
+test('mixed order H1, C1, H2, C2 with two humans', () => {
+  const r = mkN([0, 2]);
+  finishInOrder(r, ['h0', 'c1', 'h2', 'c3']);
+  const res = getResults(r);
+  assert.deepEqual(res.finishOrder, ['h0', 'c1', 'h2', 'c3']);
+  assert.deepEqual(res.advancing, ['p0', 'p2']);
+  assert.deepEqual(res.eliminated, []);
+  const r2 = mkN([0, 2]);
+  finishInOrder(r2, ['h0', 'c1', 'c3', 'h2']);
+  assert.equal(r2.finished, true);
+  const res2 = getResults(r2);
+  assert.deepEqual(res2.advancing, ['p0']);
+  assert.deepEqual(res2.eliminated, ['p2']);
+  assert.deepEqual(res2.players[1], { playerId: 'p2', slot: 2, carId: 'h2', place: null, advanced: false });
+});
+
+test('results for 1 and 3 humans', () => {
+  const r = mkN([1]);
+  finishInOrder(r, ['c0', 'c2', 'c3', 'h1']);
+  assert.deepEqual(getResults(r).eliminated, ['p1']);
+  const r3 = mkN([0, 1, 2]);
+  finishInOrder(r3, ['h1', 'c3', 'h0', 'h2']);
+  const res = getResults(r3);
+  assert.equal(res.raceNumber, 1);
+  assert.equal(res.circuitId, 'sq');
+  assert.deepEqual(res.advancing, ['p1']);
+  assert.deepEqual(res.eliminated, ['p0', 'p2']);
+});
+
+test('a human who never finishes is eliminated', () => {
+  const r = mkN([0, 1]);
+  finishInOrder(r, ['h0', 'c2', 'c3']);
+  assert.equal(r.finished, true);
+  const res = getResults(r);
+  assert.deepEqual(res.advancing, ['p0']);
+  assert.deepEqual(res.eliminated, ['p1']);
+  assert.equal(res.players[1].place, null);
+});
+
+test('gameWon only on race 85 with an advancing human', () => {
+  const win = mkN([0], FINAL_RACE);
+  finishInOrder(win, ['h0', 'c1', 'c2', 'c3']);
+  assert.equal(getResults(win).gameWon, true);
+  const lose = mkN([0], FINAL_RACE);
+  finishInOrder(lose, ['c1', 'c2', 'c3', 'h0']);
+  const res = getResults(lose);
+  assert.equal(res.gameWon, false);
+  assert.deepEqual(res.eliminated, ['p0']);
+  const other = mkN([0], 84);
+  finishInOrder(other, ['h0', 'c1', 'c2', 'c3']);
+  assert.equal(getResults(other).gameWon, false);
+});
+
+test('updateRace after finish changes nothing', () => {
+  const r = mkN([0]);
+  finishInOrder(r, ['h0', 'c1', 'c2', 'c3']);
+  const before = JSON.stringify(getResults(r));
+  const time = r.time;
+  lap(r, 'h0');
+  updateRace(r, 5, {});
+  assert.equal(r.time, time);
+  assert.equal(JSON.stringify(getResults(r)), before);
+});
+
+test('time limit ends the race: finished humans advance, unfinished are eliminated', () => {
+  const r = mkN([0, 1]);
+  finishInOrder(r, ['h0']);
+  assert.equal(r.finished, false);
+  updateRace(r, RACE_TIME_LIMIT, {});
+  assert.equal(r.finished, true);
+  assert.equal(r.endTime, r.time);
+  const res = getResults(r);
+  assert.deepEqual(res.advancing, ['p0']);
+  assert.deepEqual(res.eliminated, ['p1']);
 });

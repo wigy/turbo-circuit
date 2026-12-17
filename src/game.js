@@ -50,7 +50,7 @@ export function createWorld(circuit) {
   };
 }
 
-export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.now() } = {}) {
+export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.now(), onRaceEnd = null } = {}) {
   const rng = mulberry32(seed >>> 0);
   const game = {
     raceNumber: startRaceNumber, time: 0, state: null, manager: null,
@@ -83,6 +83,7 @@ export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.
   function endRace() {
     game.manager.clear();
     const results = getResults(game.race);
+    if (onRaceEnd) { onRaceEnd(results); return; }
     startRace(results.advancing.length ? game.raceNumber + 1 : 1); // game over restarts at race 1
   }
 

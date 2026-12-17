@@ -24,14 +24,12 @@ import { bindAudio } from './audio/bindings.js';
 const circuit = CIRCUITS[0];
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-const COLORS = ['#ff3b3b', '#3bb0ff', '#ffd23b', '#46d36a'];
 const screen = { W: circuit.width, H: circuit.height };
 const track = { centerline: circuit.racingLine, bridges: [], obstacles: [], gate: null };
 
 const race = createRace({ raceNumber: 1, circuit, humans: [{ slot: 0, playerId: 'p1' }] });
 const cars = circuit.grid.slice(0, 4).map((g, i) => {
   const car = createCar({ id: race.cars[i].carId, x: g.x, y: g.y, heading: g.heading });
-  car.color = COLORS[i];
   car.angle = g.heading;
   car.human = i === 0;
   car.driver = i === 0 ? null : createDriver({ line: circuit.racingLine, skill: { maxSpeedFactor: 0.8 } });

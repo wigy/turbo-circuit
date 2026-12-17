@@ -69,3 +69,11 @@ test('frameFromRace maps hazards and helicopters during recovery', () => {
   const drop = mapCar({ ...cars[0], recovery: { phase: 'drop', t: 0, target: { x: 50, y: 60, angle: 2 } } }, race.cars[0], 1);
   assert.deepEqual([drop.x, drop.y, drop.angle, drop.state], [50, 60, 2, 'normal']);
 });
+
+test('frameFromRace falls back to race.wrenches and skips taken ones', () => {
+  const { circuit, race, cars } = setup();
+  race.wrenches = [{ x: 1, y: 2, taken: false }, { x: 3, y: 4, taken: true }];
+  const f = frameFromRace({ circuit, race, cars });
+  assert.deepEqual(f.wrenches, [{ x: 1, y: 2 }]);
+  assert.equal(race.wrenches.length, 2);
+});

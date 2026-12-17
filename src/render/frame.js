@@ -71,7 +71,8 @@ export function mapCar(car, raceCar, position) {
  * Computes position from getStandings and maps names (heading->angle, kind->isHuman,
  * gridIndex->playerIndex, lap+1, 'running'->'normal'). Inputs are not modified.
  */
-export function frameFromRace({ circuit, race, cars = [], hazards = [], wrenches = [], wrenchCounts = {}, gateOpen = false, elapsed = 0, helicopterPose } = {}) {
+export function frameFromRace({ circuit, race, cars = [], hazards = [], wrenches, wrenchCounts = {}, gateOpen = false, elapsed = 0, helicopterPose } = {}) {
+  const onTrack = (wrenches ?? (race && race.wrenches) ?? []).filter((w) => !w.taken);
   const order = race ? getStandings(race) : [];
   const mapped = cars.map((car) => {
     const raceCar = race ? getCar(race, car.id) : null;
@@ -93,7 +94,7 @@ export function frameFromRace({ circuit, race, cars = [], hazards = [], wrenches
     gate: { open: !!gateOpen },
     cars: mapped,
     hazards: hazards.map((h) => ({ type: h.type ?? h.kind, x: h.x, y: h.y, radius: h.radius ?? h.r })),
-    wrenches: wrenches.map((w) => ({ x: w.x, y: w.y })),
+    wrenches: onTrack.map((w) => ({ x: w.x, y: w.y })),
     helicopters,
     race: { number: race ? race.raceNumber : 1, totalLaps: race ? race.totalLaps : 3, elapsed },
     lap: first ? first.lap : 1,

@@ -58,7 +58,16 @@ export function createRenderer(canvas, deps = {}) {
     if (Array.isArray(frame.wrenches)) for (const w of frame.wrenches) e.drawWrench(ctx, w);
     for (const h of frame.hazards || []) if (h.type === 'tornado') e.drawTornado(ctx, h, t);
     for (const car of frame.cars || []) e.drawCar(ctx, car, t);
-    for (const hc of frame.helicopters || []) e.drawHelicopter(ctx, hc, t);
+    const helis = frame.helicopters || [];
+    if (helis.length) {
+      // Clip to the logical screen so helicopters never show in the letterbox bars.
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, world.w, world.h);
+      ctx.clip();
+      for (const hc of helis) e.drawHelicopter(ctx, hc, t);
+      ctx.restore();
+    }
     if (frame.cars || frame.race) hud(ctx, frame, world);
     ctx.restore();
   }

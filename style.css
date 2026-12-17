@@ -6,3 +6,11 @@ html, body { margin: 0; height: 100%; background: #111; overflow: hidden; }
   flex-direction: column; white-space: pre-line; text-align: center; color: #fff; background: rgba(0,0,0,.7);
   font: 28px/1.6 monospace; }
 .screen[hidden] { display: none; }
+#screen-shop { white-space: normal; }
+.shop-heading { margin-bottom: 16px; }
+.shop-panels { display: flex; gap: 24px; }
+.shop-panel { min-width: 240px; padding: 12px; border: 2px solid #fff; font-size: 20px; }
+.shop-title { margin-bottom: 8px; }
+.shop-item { padding: 2px 8px; }
+.shop-item.selected { background: #ffd23b; color: #111; }
+.shop-item.disabled { opacity: .4; }

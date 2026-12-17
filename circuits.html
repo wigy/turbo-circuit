@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Turbo Circuit - track viewer</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #111; color: #eee; font: 13px/1.4 sans-serif; }
+    body { display: flex; align-items: center; justify-content: center; }
+    canvas { display: block; max-width: 100vw; max-height: 100vh; object-fit: contain; }
+    #panel { position: fixed; top: 8px; left: 8px; padding: 8px 10px; background: rgba(0, 0, 0, 0.7); border-radius: 6px; max-width: 220px; }
+    #panel label { display: block; white-space: nowrap; }
+    #panel select { width: 100%; margin-bottom: 6px; }
+  </style>
+</head>
+<body>
+  <canvas id="view" width="1280" height="720"></canvas>
+  <div id="panel">
+    <select id="circuit" aria-label="Circuit"></select>
+    <div id="layers"></div>
+  </div>
+  <script type="module" src="src/circuits/viewer.js"></script>
+</body>
+</html>

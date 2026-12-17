@@ -68,7 +68,7 @@ test('draws a Circuits-schema circuit with finite coordinates on the 1280x720 fi
 test('every registered circuit renders open and closed with finite arguments', async () => {
   const { CIRCUITS, SUPER_SPEEDWAY } = await import('../../src/circuits/index.js');
   const all = [...CIRCUITS, ...(SUPER_SPEEDWAY ? [SUPER_SPEEDWAY] : [])];
-  assert.ok(all.length >= 4);
+  assert.ok(all.length >= CIRCUITS.length && CIRCUITS.length >= 4);
   for (const circuit of all) {
     const log = [];
     const ctx = new Proxy({}, {

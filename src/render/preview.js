@@ -3,7 +3,8 @@ import { circuitForRace } from '../circuits/index.js';
 import { createGate } from '../gate.js';
 
 // Debug hooks (scene preview until the Game Loop builds frames from race state):
-//   ?race=N in the URL, or ArrowLeft/ArrowRight to change race (circuit via circuitForRace)
+// Opt-in page: open preview.html (not loaded by the game's index.html).
+//   ?race=N in the URL, or [ / ] to change race (circuit via circuitForRace)
 //   G: toggle the gate by hand (otherwise it follows the real gate timer)
 //   window.debug = { setRace(n), setGate(true|false|null) }
 const params = new URLSearchParams(location.search);
@@ -31,9 +32,9 @@ function setRace(n) {
 function setGate(v) { forcedGate = v; }
 window.debug = { setRace, setGate };
 window.addEventListener('keydown', (e) => {
-  if (e.key === 'ArrowRight') setRace(raceNumber + 1);
-  else if (e.key === 'ArrowLeft') setRace(raceNumber - 1);
-  else if (e.key === 'g' || e.key === 'G') forcedGate = forcedGate === null ? !gate.isOpen() : !forcedGate;
+  if (e.code === 'BracketRight') setRace(raceNumber + 1);
+  else if (e.code === 'BracketLeft') setRace(raceNumber - 1);
+  else if (e.code === 'KeyG') forcedGate = forcedGate === null ? !gate.isOpen() : !forcedGate;
 });
 
 let last = performance.now();
@@ -45,8 +46,8 @@ function loop(now) {
   if (circuit) renderer.draw({ circuit, gate: { open } });
   if (hud) {
     hud.textContent = error
-      ? `Race ${raceNumber}: ${error}  (←/→ race, G gate)`
-      : `Race ${raceNumber} - ${circuit.name || circuit.id} - gate ${open ? 'open' : 'closed'}  (←/→ race, G gate)`;
+      ? `Race ${raceNumber}: ${error}  ([ / ] race, G gate)`
+      : `Race ${raceNumber} - ${circuit.name || circuit.id} - gate ${open ? 'open' : 'closed'}  ([ / ] race, G gate)`;
   }
   requestAnimationFrame(loop);
 }

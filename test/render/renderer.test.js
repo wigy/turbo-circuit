@@ -87,3 +87,18 @@ test('every registered circuit renders open and closed with finite arguments', a
     }
   }
 });
+
+test('draw calls the entity callback after the static scene, inside the transform', () => {
+  const log = [];
+  const ctx = new Proxy({}, { get: (t, k) => (...a) => { log.push(k); }, set: () => true });
+  const canvas = { width: 0, height: 0, getContext: () => ctx };
+  const scene = {
+    drawTrack() {}, drawWalls() {}, drawBridges() {}, drawStartLine() {}, drawGate: () => log.push('gate'),
+  };
+  const r = createRenderer(canvas, { scene, window: { innerWidth: 800, innerHeight: 600, devicePixelRatio: 1 } });
+  log.length = 0;
+  r.draw({ circuit: {}, gate: { open: false } }, () => log.push('entities'));
+  assert.ok(log.indexOf('scale') < log.indexOf('gate'));
+  assert.ok(log.indexOf('gate') < log.indexOf('entities'));
+  assert.ok(log.indexOf('entities') < log.indexOf('restore'));
+});

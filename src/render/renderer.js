@@ -4,7 +4,9 @@ import * as scene from './scene.js';
 
 /**
  * frame = { circuit: {width?, height?, surfaces, walls, bridges, gate, startLine}, gate: {open} }
- * The renderer only reads the frame.
+ * The renderer only reads the frame. draw(frame, drawEntities) calls the optional
+ * drawEntities(ctx) inside the world transform, after the static scene, so cars and
+ * other dynamic entities share the same viewport.
  */
 export function createRenderer(canvas, deps = {}) {
   const s = deps.scene || scene;
@@ -27,7 +29,7 @@ export function createRenderer(canvas, deps = {}) {
     vp = v;
   }
 
-  function draw(frame) {
+  function draw(frame, drawEntities) {
     const c = frame.circuit || {};
     if (c.width > 0 && c.height > 0 && (c.width !== world.w || c.height !== world.h)) {
       world = { w: c.width, h: c.height };
@@ -45,6 +47,7 @@ export function createRenderer(canvas, deps = {}) {
     s.drawBridges(ctx, c.bridges);
     s.drawStartLine(ctx, c.startLine);
     s.drawGate(ctx, c.gate, !!(frame.gate && frame.gate.open));
+    if (drawEntities) drawEntities(ctx);
     ctx.restore();
   }
 

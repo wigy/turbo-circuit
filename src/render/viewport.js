@@ -1,7 +1,6 @@
 // Logical resolution fixed by the Rendering answer: 960x720 (4:3). Circuits
 // supply their own width/height (currently 1280x720, see src/circuits/schema.js),
-// which the renderer uses when provided. OPEN: that 16:9 vs 4:3 mismatch needs a
-// project decision; it is not settled here.
+// which the renderer uses when provided (to be raised with the Circuits module).
 export const WORLD_WIDTH = 960;
 export const WORLD_HEIGHT = 720;
 

@@ -3,7 +3,6 @@
 import { FixedStepLoop } from './core/loop.js';
 import audio from './audio/index.js';
 import { CIRCUITS } from './circuits/index.js';
-import { drawCircuit } from './circuits/viewer.js';
 import { distanceToWall } from './circuits/geometry.js';
 import { createCar, stepCars } from './vehicle/index.js';
 import { createDriver } from './ai/driver.js';
@@ -16,7 +15,6 @@ import { Game } from './core/game.js';
 import { Screens } from './ui/screens.js';
 import { createStubModules } from './modules/stubs.js';
 import { createRenderer } from './render/renderer.js';
-import { frameForRace } from './render/frame.js';
 import { createEmitter } from './core/events.js';
 import { bindAudio } from './audio/bindings.js';
 
@@ -25,7 +23,6 @@ const circuit = CIRCUITS[0];
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const COLORS = ['#ff3b3b', '#3bb0ff', '#ffd23b', '#46d36a'];
-const LAYERS = { surfaces: true, walls: true, startLine: true, gate: true, bridges: true };
 const screen = { W: circuit.width, H: circuit.height };
 const track = { centerline: circuit.racingLine, bridges: [], obstacles: [], gate: null };
 
@@ -96,14 +93,6 @@ function sceneUpdate(dt) {
   }
 }
 
-function resize() {
-  const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.round(canvas.clientWidth * dpr);
-  canvas.height = Math.round(canvas.clientHeight * dpr);
-}
-addEventListener('resize', resize);
-resize();
-
 function drawCar(car) {
   ctx.save();
   ctx.translate(car.x, car.y);
@@ -115,22 +104,20 @@ function drawCar(car) {
   ctx.restore();
 }
 
-function sceneRender() {
-  // Fit the logical field into the window, keeping its aspect ratio.
-  const k = Math.min(canvas.width / screen.W, canvas.height / screen.H);
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.fillStyle = '#000';
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.setTransform(k, 0, 0, k, (canvas.width - screen.W * k) / 2, (canvas.height - screen.H * k) / 2);
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, 0, screen.W, screen.H);
-  ctx.clip();
-  drawCircuit(ctx, circuit, LAYERS);
+// Static scene first (renderer clears and sets the shared viewport transform),
+// then the dynamic entities on top in the same transform.
+const renderer = createRenderer(canvas);
+addEventListener('resize', () => renderer.resize());
+const frame = { circuit, gate: { open: false } };
+
+function drawEntities(c) {
   // The normal sprite is hidden while destroyed or recovering; drawRecovery shows wreck/new car.
   for (const car of cars) if (car.state === 'running' && !isRecovering(car)) drawCar(car);
-  for (const car of cars) drawRecovery(ctx, car, clock);
-  ctx.restore();
+  for (const car of cars) drawRecovery(c, car, clock);
+}
+
+function sceneRender() {
+  renderer.draw(frame, drawEntities);
 }
 
 // The game core drives menu/results/shop screens; the track scene (cars and
@@ -153,10 +140,6 @@ const game = new Game({
   screens: new Screens(document),
 });
 
-// Until race management builds frames, draw the current race's circuit with the gate closed.
-const renderer = createRenderer(document.getElementById('game'));
-window.addEventListener('resize', () => renderer.resize());
-
 window.addEventListener('keydown', (e) => {
   game.handleKey(e.key);
   if (['Enter', ' '].includes(e.key)) e.preventDefault();
@@ -172,11 +155,6 @@ const loop = new FixedStepLoop({
   render: (alpha) => {
     game.render(alpha);
     audioBinding.updateAudio({ state: game.machine.state, cars });
-    const race = Math.max(1, game.machine.raceNumber || 1);
-    // circuitForRace throws for circuits not defined yet; an uncaught throw here
-    // would end the loop's requestAnimationFrame chain, so skip drawing instead.
-    const frame = frameForRace(race);
-    if (frame) renderer.draw(frame);
   },
 });
 loop.start();

@@ -6,7 +6,7 @@ export const DEFAULT_SKILL = Object.freeze({
   lookAheadScale: 1,
 });
 
-export const MAX_SPEED = 300; // px/s, base for skill.maxSpeedFactor
+export const MAX_SPEED = 240; // px/s, base top speed; skill.maxSpeedFactor and line `speed` (0..1) scale it
 export const MAX_STEER_ANGLE = Math.PI / 4;
 export const ARRIVE_RADIUS = 30;
 const LOOK_AHEAD_SPEED = 100; // px/s per extra waypoint of look-ahead
@@ -33,7 +33,13 @@ export function createDriver({
 
   function update(car, dt) {
     // Advance (never backwards); bounded to one loop per frame.
-    for (let i = 0; i < n && dist(car, line[nextIndex]) < arriveRadius; i++) {
+    // Also skips a waypoint the car has already passed if the one after it is reached.
+    for (
+      let i = 0;
+      i < n &&
+      (dist(car, line[nextIndex]) < arriveRadius || dist(car, line[(nextIndex + 1) % n]) < arriveRadius);
+      i++
+    ) {
       nextIndex = (nextIndex + 1) % n;
     }
 
@@ -52,7 +58,9 @@ export function createDriver({
 
     let desired = sk.maxSpeedFactor * MAX_SPEED;
     for (let i = 0; i <= lookAhead; i++) {
-      const ts = line[(nextIndex + i) % n].targetSpeed;
+      const w = line[(nextIndex + i) % n];
+      // targetSpeed: px/s; speed: schema fraction (0..1) of base top speed.
+      const ts = w.targetSpeed !== undefined ? w.targetSpeed : w.speed !== undefined ? w.speed * MAX_SPEED : undefined;
       if (ts !== undefined) desired = Math.min(desired, ts);
     }
     desired *= 1 - CORNER_SLOWDOWN * Math.min(1, Math.abs(angleError) / (Math.PI / 2));

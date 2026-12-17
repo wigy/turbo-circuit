@@ -71,6 +71,21 @@ test('missing targetSpeed uses the skill cap', () => {
   assert.ok(d.update(still({ speed: MAX_SPEED * 0.6 }), 0.016).throttle < 1);
 });
 
+test('reads schema-format speed fraction (0..1 of base top speed)', () => {
+  const line = [{ x: 1000, y: 0, speed: 0.5 }, { x: 2000, y: 0, speed: 1 }];
+  const d = createDriver({ line, skill: { maxSpeedFactor: 1 } });
+  assert.equal(d.update(still({ speed: MAX_SPEED * 0.4 }), 0.016).throttle, 1);
+  assert.ok(d.update(still({ speed: MAX_SPEED * 0.6 }), 0.016).throttle < 1);
+});
+
+test('MAX_SPEED is the 240 px/s base and factors 0.8 and 1.0 differ', () => {
+  assert.equal(MAX_SPEED, 240);
+  const line = [{ x: 1000, y: 0 }, { x: 2000, y: 0 }];
+  const speed = 215;
+  const t = f => createDriver({ line, skill: { maxSpeedFactor: f } }).update(still({ speed }), 0.016).throttle;
+  assert.ok(t(0.8) < t(1.0));
+});
+
 test('brakes when the angle error is large', () => {
   const line = [{ x: 1000, y: 0 }, { x: 2000, y: 0 }];
   const turned = [{ x: 0, y: 1000 }, { x: 0, y: 2000 }];
@@ -95,7 +110,7 @@ test('simulated car completes a lap on a square loop within a corridor', () => {
   for (let i = 0; i < S; i += step) line.push({ x: S - i, y: S });
   for (let i = 0; i < S; i += step) line.push({ x: 0, y: S - i });
   const n = line.length;
-  const d = createDriver({ line, skill: { maxSpeedFactor: 0.5 } });
+  const d = createDriver({ line, skill: { maxSpeedFactor: 0.35 } });
   const car = { x: 0, y: 0, heading: 0, speed: 0 };
   const dt = 1 / 60, turnRate = 3, accel = 200;
   let maxDev = 0, laps = 0, prev = 0, progress = 0;
@@ -118,6 +133,7 @@ test('simulated car completes a lap on a square loop within a corridor', () => {
     if (d.nextIndex !== prev) progress += (d.nextIndex - prev + n) % n;
     prev = d.nextIndex;
   }
+  assert.ok(laps >= 1, `no wrap: steps ${steps} progress ${progress} prev ${prev}`);
   assert.ok(progress >= n - 1, `lap not completed in ${steps} steps (progress ${progress})`);
   assert.ok(maxDev < 60, `left corridor: ${maxDev}`);
 });

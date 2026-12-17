@@ -10,7 +10,7 @@ test('wrapAngle keeps small angles', () => {
 test('wrapAngle wraps around ±π', () => {
   assert.ok(Math.abs(wrapAngle(Math.PI + 0.1) - (-Math.PI + 0.1)) < 1e-9);
   assert.ok(Math.abs(wrapAngle(-Math.PI - 0.1) - (Math.PI - 0.1)) < 1e-9);
-  assert.ok(Math.abs(wrapAngle(5 * Math.PI)) - Math.PI < 1e-9);
+  assert.ok(Math.abs(Math.abs(wrapAngle(5 * Math.PI)) - Math.PI) < 1e-9);
   assert.ok(Math.abs(wrapAngle(2 * Math.PI)) < 1e-9);
 });
 

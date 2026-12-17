@@ -1,0 +1,8 @@
+{
+  "name": "p3-turbo-circuit",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}

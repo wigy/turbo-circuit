@@ -104,3 +104,18 @@ test('play resumes a still-suspended context', () => {
   audio.play('x');
   assert.equal(ctx.resumed, before + 1);
 });
+
+test('setPaused suspends and resumes the context; play does not resume while paused', () => {
+  const ctx = createFakeContext();
+  const { effects } = fx();
+  const a = createAudio({ contextFactory: () => ctx, storage: mem(), effects });
+  a.unlock();
+  a.setPaused(true);
+  assert.equal(ctx.suspended, 1);
+  const resumed = ctx.resumed;
+  a.play('crash');
+  assert.equal(ctx.resumed, resumed);
+  a.setPaused(false);
+  assert.equal(ctx.resumed, resumed + 1);
+  assert.ok(a.graph());
+});

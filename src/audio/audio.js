@@ -24,6 +24,7 @@ export function createAudio({ contextFactory = defaultContextFactory, storage = 
   let master = null;
   let failed = false;
   let muted = false;
+  let paused = false;
   const lastStart = new Map();
 
   try {
@@ -57,7 +58,7 @@ export function createAudio({ contextFactory = defaultContextFactory, storage = 
         master.connect(ctx.destination);
         applyVolume();
       }
-      if (ctx.state === 'suspended') {
+      if (ctx.state === 'suspended' && !paused) {
         const p = ctx.resume();
         if (p && typeof p.catch === 'function') p.catch(() => {});
       }
@@ -70,7 +71,7 @@ export function createAudio({ contextFactory = defaultContextFactory, storage = 
 
   function play(name, opts = {}) {
     if (muted || !ctx || failed) return;
-    if (ctx.state === 'suspended') unlock();
+    if (ctx.state === 'suspended' && !paused) unlock();
     const effect = effects[name];
     if (!effect) {
       if (globalThis.location?.hostname === 'localhost' || globalThis.location?.hostname === '127.0.0.1') console.warn(`audio: unknown effect "${name}"`);
@@ -93,8 +94,23 @@ export function createAudio({ contextFactory = defaultContextFactory, storage = 
     persist();
   }
 
+  /** Suspends or resumes the context (page hidden / visible). */
+  function setPaused(value) {
+    paused = !!value;
+    if (!ctx || failed) return;
+    try {
+      const p = paused ? ctx.suspend?.() : ctx.resume?.();
+      if (p && typeof p.catch === 'function') p.catch(() => {});
+    } catch {
+      /* ignore */
+    }
+  }
+
   return {
     unlock,
+    setPaused,
+    /** Live context and master bus for continuous sources, or null when unavailable or muted-out. */
+    graph: () => (ctx && master && !failed ? { ctx, master } : null),
     play,
     setMuted,
     toggleMuted() {

@@ -149,3 +149,131 @@ test('outputs stay in range for random states', () => {
     assert.ok(throttle >= 0 && throttle <= 1);
   }
 });
+
+// --- obstacle avoidance and gate decisions ---
+
+const straight = [{ x: 1000, y: 0 }, { x: 2000, y: 0 }];
+const constRng = (v) => {
+  const f = () => { f.calls++; return v; };
+  f.calls = 0;
+  return f;
+};
+
+// Minimal kinematic car: heading follows steer, constant speed.
+function simulate(driver, world, { steps = 600, speed = 100, start = still({ speed }) } = {}) {
+  const car = { ...start };
+  const dt = 1 / 60;
+  let minDist = Infinity;
+  const path = [];
+  for (let i = 0; i < steps; i++) {
+    const { steer } = driver.update(car, dt, world);
+    car.heading += steer * 6 * dt;
+    car.x += Math.cos(car.heading) * speed * dt;
+    car.y += Math.sin(car.heading) * speed * dt;
+    path.push({ x: car.x, y: car.y });
+    for (const o of world.obstacles || []) minDist = Math.min(minDist, Math.hypot(car.x - o.x, car.y - o.y));
+  }
+  return { car, minDist, path };
+}
+
+test('successful roll: car steers around an obstacle on its path and clears it', () => {
+  const o = { x: 300, y: 0, radius: 20 };
+  const d = createDriver({ line: straight, skill: { ...DEFAULT_SKILL, avoidChance: 0.5 }, rng: constRng(0.1) });
+  const { minDist } = simulate(d, { obstacles: [o], gate: null }, { steps: 400 });
+  assert.ok(minDist > o.radius + 12, `closest approach ${minDist}`);
+});
+
+test('failed roll: car does not dodge', () => {
+  const o = { x: 300, y: 0, radius: 20 };
+  const d = createDriver({ line: straight, skill: { ...DEFAULT_SKILL, avoidChance: 0.5 }, rng: constRng(0.9) });
+  const { minDist } = simulate(d, { obstacles: [o] }, { steps: 400 });
+  assert.ok(minDist < o.radius);
+});
+
+test('each obstacle is rolled once, when it enters the look-ahead distance', () => {
+  const rng = constRng(0.1);
+  const far = { x: 5000, y: 0, radius: 20 };
+  const near = { x: 100, y: 0, radius: 20 };
+  const d = createDriver({ line: straight, skill: { ...DEFAULT_SKILL, avoidChance: 0.5 }, rng });
+  for (let i = 0; i < 10; i++) d.update(still(), 0.016, { obstacles: [far] });
+  assert.equal(rng.calls, 0);
+  for (let i = 0; i < 10; i++) d.update(still(), 0.016, { obstacles: [far, near] });
+  assert.equal(rng.calls, 1);
+});
+
+test('seeded rng gives deterministic roll results', () => {
+  const run = () => {
+    const d = createDriver({ line: straight, skill: { ...DEFAULT_SKILL, avoidChance: 0.5 }, rng: seeded(7) });
+    return d.update(still(), 0.016, { obstacles: [{ x: 100, y: 0, radius: 20 }] }).steer;
+  };
+  assert.equal(run(), run());
+});
+
+test('blocked on both sides lifts the throttle', () => {
+  const d = createDriver({ line: straight, skill: { ...DEFAULT_SKILL, avoidChance: 1 }, rng: constRng(0) });
+  const r = d.update(still(), 0.016, {
+    obstacles: [{ x: 100, y: -22, radius: 15 }, { x: 100, y: 22, radius: 15 }],
+  });
+  assert.ok(r.throttle < 1);
+});
+
+// Main line runs along y=0; the shortcut leaves it at x=400 and runs along y=-150.
+const mainLine = [
+  { x: 100, y: 0 }, { x: 400, y: 0 }, { x: 700, y: 0 }, { x: 1000, y: 0 }, { x: 1000, y: 300 }, { x: 0, y: 300 },
+];
+const shortcut = [{ x: 450, y: -60 }, { x: 550, y: -150 }, { x: 700, y: -150 }, { x: 800, y: -60 }];
+const gateWorld = (open) => ({ obstacles: [], gate: { open, entry: { x: 400, y: 0 }, line: shortcut } });
+const gateSkill = { ...DEFAULT_SKILL, gateChance: 0.5 };
+
+test('gate open and roll succeeds: follows the shortcut and rejoins the main line', () => {
+  const d = createDriver({ line: mainLine, skill: gateSkill, rng: constRng(0.1) });
+  const { path } = simulate(d, gateWorld(true), { steps: 900, speed: 100, start: still({ x: 300, speed: 100 }) });
+  assert.ok(path.some((p) => p.y < -100), 'went through the shortcut');
+  assert.ok(d.nextIndex >= 3, `rejoined ahead of the shortcut, nextIndex=${d.nextIndex}`);
+});
+
+test('gate closed or failed roll: stays on the main line', () => {
+  const closed = createDriver({ line: mainLine, skill: gateSkill, rng: constRng(0.1) });
+  let r = simulate(closed, gateWorld(false), { steps: 400, start: still({ x: 300, speed: 100 }) });
+  assert.ok(r.path.every((p) => p.y > -60));
+  const failed = createDriver({ line: mainLine, skill: gateSkill, rng: constRng(0.9) });
+  r = simulate(failed, gateWorld(true), { steps: 400, start: still({ x: 300, speed: 100 }) });
+  assert.ok(r.path.every((p) => p.y > -60));
+});
+
+test('gate roll happens once per approach', () => {
+  const rng = constRng(0.9);
+  const d = createDriver({ line: mainLine, skill: gateSkill, rng });
+  for (let i = 0; i < 20; i++) d.update(still({ x: 300 }), 0.016, gateWorld(true));
+  assert.equal(rng.calls, 1);
+});
+
+test('gate: a car past the entry does not roll or turn back; leaving and returning rolls afresh', () => {
+  const rng = constRng(0.1);
+  const d = createDriver({ line: mainLine, skill: gateSkill, rng });
+  const past = still({ x: 520 });
+  d.update(past, 0.016, gateWorld(true));
+  assert.equal(rng.calls, 0);
+  d.update(still({ x: 100 }), 0.016, gateWorld(true)); // outside the zone: approach over
+  d.update(still({ x: 300 }), 0.016, gateWorld(true)); // new approach
+  assert.equal(rng.calls, 1);
+});
+
+test('gate closing before the entry cancels the decision', () => {
+  const d = createDriver({ line: mainLine, skill: gateSkill, rng: constRng(0.1) });
+  const car = still({ x: 250 });
+  // Decided to take: aims at the entry (400,0) rather than the main line target.
+  d.update(car, 0.016, gateWorld(true));
+  d.update(car, 0.016, gateWorld(false));
+  const arriving = still({ x: 399 });
+  d.update(arriving, 0.016, gateWorld(false));
+  const r = simulate(d, gateWorld(false), { steps: 200, start: still({ x: 399, speed: 100 }) });
+  assert.ok(r.path.every((p) => p.y > -60), 'did not enter the shortcut');
+});
+
+test('gate: null behaves like no world', () => {
+  const line = [{ x: 100, y: 50 }, { x: 200, y: 50 }];
+  const a = createDriver({ line }).update(still(), 0.016);
+  const b = createDriver({ line }).update(still(), 0.016, { obstacles: [], gate: null });
+  assert.deepEqual(a, b);
+});

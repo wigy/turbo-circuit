@@ -14,3 +14,7 @@ export const DESTROY_SPEED = Math.round(BASE_MAX * DESTROY_SPEED_RATIO * 1e6) / 
 export const WALL_RESTITUTION = 0.3;
 export const WALL_TANGENT_KEEP = 0.9;
 export const CAR_RESTITUTION = 0.5;
+export const CONTROL_LOSS_SECONDS = Object.freeze({ oil: 1.5, tornado: 1.5 });
+export const OIL_TRACTION_FACTOR = 0.1;
+export const TORNADO_SPIN = 12; // rad/s
+export const TORNADO_SPEED_KEEP = 0.6; // 40% of speed is lost at contact

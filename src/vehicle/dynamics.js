@@ -1,5 +1,6 @@
 import {
   BASE_ACCEL, BASE_MAX, BASE_TURN, DRAG, GRIP, TURN_RAMP_SPEED, TOP_SPEED_TURN_LOSS,
+  OIL_TRACTION_FACTOR, TORNADO_SPIN,
 } from './constants.js';
 
 function turnScale(speed) {
@@ -19,13 +20,10 @@ export function loseControl(car, { duration, source = null }) {
 }
 
 export function stepCar(car, input, dt) {
-  const lost = car.controlLossTimer > 0;
-  const steer = lost ? 0 : Math.max(-1, Math.min(1, input.steer || 0));
-  const throttle = lost ? 0 : Math.max(0, Math.min(1, input.throttle || 0));
-  if (lost) {
-    car.controlLossTimer = Math.max(0, car.controlLossTimer - dt);
-    if (car.controlLossTimer === 0) car.controlLossKind = null;
-  }
+  const lost = car.controlLossTimer > 1e-9;
+  if (lost) input = { steer: 0, throttle: 0 };
+  const steer = Math.max(-1, Math.min(1, input.steer || 0));
+  const throttle = Math.max(0, Math.min(1, input.throttle || 0));
   const { acceleration, topSpeed, traction } = car.stats;
 
   let speed = car.speed + throttle * BASE_ACCEL * acceleration * dt;
@@ -33,13 +31,23 @@ export function stepCar(car, input, dt) {
   car.speed = Math.max(0, Math.min(BASE_MAX * topSpeed, speed));
 
   car.heading += steer * BASE_TURN * turnScale(car.speed) * dt;
+  if (lost && car.controlLossKind === 'tornado') car.heading += TORNADO_SPIN * dt;
 
-  const k = 1 - Math.exp(-GRIP * traction * dt);
+  const tractionNow = lost && car.controlLossKind === 'oil' ? traction * OIL_TRACTION_FACTOR : traction;
+  const k = 1 - Math.exp(-GRIP * tractionNow * dt);
   car.vx += (Math.cos(car.heading) * car.speed - car.vx) * k;
   car.vy += (Math.sin(car.heading) * car.speed - car.vy) * k;
 
   car.x += car.vx * dt;
   car.y += car.vy * dt;
+
+  if (lost) {
+    car.controlLossTimer = Math.max(0, car.controlLossTimer - dt);
+    if (car.controlLossTimer <= 1e-9) {
+      car.controlLossTimer = 0;
+      car.controlLossKind = null;
+    }
+  }
   return car;
 }
 

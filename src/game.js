@@ -52,7 +52,7 @@ export function createWorld(circuit) {
   };
 }
 
-export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.now(), onRaceEnd = null } = {}) {
+export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.now(), onRaceEnd = null, onEvent = null } = {}) {
   const rng = mulberry32(seed >>> 0);
   const game = {
     raceNumber: startRaceNumber, time: 0, state: null, manager: null,
@@ -108,6 +108,7 @@ export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.
     const track = { centerline: game.circuit.racingLine, bridges: [], gate: null,
       get obstacles() { return game.manager.obstacles.map((o) => ({ x: o.x, y: o.y, r: o.radius ?? o.r ?? 0 })); } };
     for (const ev of events) {
+      if (onEvent) onEvent(ev);
       if (ev.type !== 'destroyed') continue;
       const car = game.cars.find((c) => c.id === ev.carId);
       car.angle = car.heading;

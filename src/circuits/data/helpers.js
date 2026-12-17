@@ -253,6 +253,7 @@ function curvatureSpeed(track, s) {
  * @param {string} spec.name
  * @param {ReturnType<typeof createTrack>} spec.track
  * @param {number} spec.startS arc length of the start line
+ * @param {number} [spec.width] road width, TRACK_WIDTH by default
  * @param {number[]} spec.checkpoints fractions after the start line, in lap order
  * @param {{crossing: number, pass: 1|2}[]} [spec.bridges] which self-crossing gets a bridge and on which pass
  * @param {{from, to, width, gateAt}} spec.corridor straight shortcut road between two centreline points
@@ -263,7 +264,8 @@ function curvatureSpeed(track, s) {
  */
 export function buildCircuit(spec) {
   const { track, startS } = spec;
-  const half = TRACK_WIDTH / 2;
+  const trackWidth = spec.width ?? TRACK_WIDTH;
+  const half = trackWidth / 2;
   const L = track.length;
   const centre = track.points;
 
@@ -274,7 +276,7 @@ export function buildCircuit(spec) {
     const s = pass === 1 ? c.s1 : c.s2;
     const pts = [];
     for (let d = -110; d <= 110; d += 20) pts.push(track.at(s + d));
-    return { points: pts.map(pt), width: TRACK_WIDTH };
+    return { points: pts.map(pt), width: trackWidth };
   });
 
   // Straight shortcut corridor.
@@ -300,7 +302,7 @@ export function buildCircuit(spec) {
   const after = (f) => startS + f * L;
   const surfaces = [
     { type: 'grass', polygon: [{ x: 0, y: 0 }, { x: FIELD.width, y: 0 }, { x: FIELD.width, y: FIELD.height }, { x: 0, y: FIELD.height }] },
-    ...ring(centre, TRACK_WIDTH, true).map((polygon) => ({ type: 'asphalt', polygon })),
+    ...ring(centre, trackWidth, true).map((polygon) => ({ type: 'asphalt', polygon })),
     { type: 'asphalt', polygon: corridorPolygon },
     ...(spec.sand ?? []).map((s) => ({
       type: 'sand',

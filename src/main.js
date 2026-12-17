@@ -1,4 +1,7 @@
 import { FixedStepLoop } from './core/loop.js';
+import audio from './audio/index.js';
+import { createEmitter } from './core/events.js';
+import { bindAudio } from './audio/bindings.js';
 import { GameStateMachine, STATES } from './core/state.js';
 import { Game } from './core/game.js';
 import { Screens } from './ui/screens.js';
@@ -23,10 +26,22 @@ addEventListener('blur', () => keys.clear());
 
 // Playable race module (with obstacles) backed by src/game.js; the state machine
 // owns menu, results, shop and game over screens.
+const audioEvents = createEmitter();
+const audioBinding = bindAudio({ audio, events: audioEvents });
+let raceActive = false; // game events are only announced during a race
+
 let humanIds = [];
 let finish = null;
 const sim = createGame({
   keys,
+  onEvent: (ev) => {
+    if (!raceActive) return;
+    if (ev.type === 'controlLost') audioEvents.emit('controlLost', ev);
+    else if (ev.type === 'destroyed') {
+      audioEvents.emit('carDestroyed', ev);
+      audioEvents.emit('helicopterStart', { carId: ev.carId });
+    }
+  },
   onRaceEnd: (results) => {
     const cb = finish;
     finish = null;
@@ -48,6 +63,16 @@ const race = {
 
 const modules = createStubModules();
 modules.race = race;
+modules.audio = {
+  onStateChange(state) {
+    const wasRace = raceActive;
+    raceActive = state === STATES.RACE;
+    audioEvents.emit('stateChange', state);
+    if (raceActive) audioEvents.emit('raceStart', { state });
+    // The results screen plays its own sting; other exits announce the finish.
+    else if (wasRace && state !== STATES.RESULTS) audioEvents.emit('raceFinish', { state });
+  },
+};
 modules.renderer = {
   render(snapshot) {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -77,7 +102,15 @@ window.addEventListener('keydown', (e) => {
   if (['Enter', ' '].includes(e.key)) e.preventDefault();
 });
 
+// Exposed for manual testing from the console.
+window.audio = audio;
+
+audioEvents.emit('stateChange', game.machine.state);
+
 new FixedStepLoop({
   update: (dt) => game.update(dt),
-  render: (alpha) => game.render(alpha),
+  render: (alpha) => {
+    game.render(alpha);
+    audioBinding.updateAudio({ state: game.machine.state, cars: sim.game.cars });
+  },
 }).start();

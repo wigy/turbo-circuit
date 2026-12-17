@@ -1,0 +1,50 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Input debug</title>
+<style>
+  body { font-family: sans-serif; background: #222; color: #eee; }
+  .bar { position: relative; width: 300px; height: 16px; background: #444; margin: 4px 0; }
+  .fill { position: absolute; top: 0; bottom: 0; background: #4c8; }
+  .mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #fff; }
+</style>
+</head>
+<body style="margin:16px">
+<label>Players <select id="count"><option>1</option><option>2</option><option>3</option></select></label>
+<p>P1: A/D + W &nbsp; P2: Left/Right + Up &nbsp; P3: J/L + I</p>
+<div id="players"></div>
+<script type="module">
+import { createInput } from '../src/input/input.js';
+const input = createInput(window);
+const select = document.getElementById('count');
+const root = document.getElementById('players');
+function build() {
+  input.setPlayerCount(Number(select.value));
+  root.innerHTML = '';
+  for (let p = 0; p < input.getPlayerCount(); p++) {
+    const d = document.createElement('div');
+    d.innerHTML = `<h3>Player ${p + 1}</h3>steering<div class="bar"><div class="mid"></div><div class="fill s"></div></div>throttle<div class="bar"><div class="fill t"></div></div>`;
+    root.appendChild(d);
+  }
+}
+select.addEventListener('change', () => { build(); select.blur(); });
+build();
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min((now - last) / 1000, 0.1);
+  last = now;
+  input.update(dt);
+  [...root.children].forEach((d, p) => {
+    const c = input.getControls(p);
+    const s = d.querySelector('.s'), t = d.querySelector('.t');
+    s.style.left = (c.steering < 0 ? 50 + c.steering * 50 : 50) + '%';
+    s.style.width = Math.abs(c.steering) * 50 + '%';
+    t.style.left = '0'; t.style.width = c.throttle * 100 + '%';
+  });
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

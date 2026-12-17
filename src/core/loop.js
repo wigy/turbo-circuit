@@ -12,22 +12,28 @@ export class FixedStepLoop {
   }
 
   advance(elapsedSeconds) {
+    const eps = this.step * 1e-6; // tolerance for floating-point drift
     this.accumulator += elapsedSeconds;
     let steps = 0;
-    while (this.accumulator >= this.step && steps < this.maxStepsPerFrame) {
+    while (this.accumulator >= this.step - eps && steps < this.maxStepsPerFrame) {
       this.update(this.step);
-      this.accumulator -= this.step;
+      this.accumulator = Math.max(0, this.accumulator - this.step);
       steps++;
     }
-    if (this.accumulator >= this.step) this.accumulator = 0;
-    this.render(this.accumulator / this.step);
+    if (steps >= this.maxStepsPerFrame) this.accumulator = 0;
+    const alpha = this.accumulator / this.step;
+    this.render(Math.min(Math.max(alpha, 0), 1 - 1e-12));
   }
 
-  start(raf = globalThis.requestAnimationFrame.bind(globalThis), now = () => performance.now()) {
+  start(
+    raf = globalThis.requestAnimationFrame.bind(globalThis),
+    now = () => performance.now(),
+    cancel = typeof globalThis.cancelAnimationFrame === 'function'
+      ? globalThis.cancelAnimationFrame.bind(globalThis) : null,
+  ) {
     if (this._running) return;
     this._running = true;
-    this._cancel = typeof globalThis.cancelAnimationFrame === 'function'
-      ? globalThis.cancelAnimationFrame.bind(globalThis) : null;
+    this._cancel = cancel;
     let last = null;
     const frame = (timestamp) => {
       if (!this._running) return;

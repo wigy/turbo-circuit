@@ -31,8 +31,23 @@ test('3.5 steps gives 3 updates, then 0.5 more gives 1', () => {
   const { loop, log } = make();
   loop.advance(S * 3.5);
   assert.equal(log.updates, 3);
-  loop.advance(S * 0.5 + 1e-9);
+  loop.advance(S * 0.5);
   assert.equal(log.updates, 4);
+});
+
+test('uneven frame splits give exactly floor(total/step) updates', () => {
+  for (const total of [60, 100, 1000]) {
+    const { loop, log } = make({ maxStepsPerFrame: 1e9 });
+    const parts = [0.3, 0.7, 0.1, 0.9, 0.5];
+    let done = 0;
+    for (let i = 0; done < total; i++) {
+      const n = Math.min(parts[i % parts.length], total - done);
+      loop.advance(n * S);
+      done += n;
+    }
+    assert.equal(log.updates, Math.floor(total + 1e-6));
+    for (const a of log.alphas) assert.ok(a >= 0 && a < 1);
+  }
 });
 
 test('large gap is capped and leftover dropped', () => {
@@ -59,21 +74,17 @@ test('start/stop with fake raf and clock', () => {
   let cb = null;
   let id = 0;
   const cancelled = [];
-  globalThis.cancelAnimationFrame = (h) => { cancelled.push(h); cb = null; };
+  const cancel = (h) => { cancelled.push(h); cb = null; };
   const raf = (f) => { cb = f; return ++id; };
   let t = 0;
-  try {
-    loop.start(raf, () => t);
-    t = 1000 / 60;
-    cb(t);
-    assert.equal(log.updates, 1);
-    assert.equal(log.alphas.length, 1);
-    loop.stop();
-    assert.equal(cb, null);
-    assert.equal(cancelled.length, 1);
-  } finally {
-    delete globalThis.cancelAnimationFrame;
-  }
+  loop.start(raf, () => t, cancel);
+  t = 1000 / 60;
+  cb(t);
+  assert.equal(log.updates, 1);
+  assert.equal(log.alphas.length, 1);
+  loop.stop();
+  assert.equal(cb, null);
+  assert.equal(cancelled.length, 1);
 });
 
 test('stop prevents a frame already dispatched from running', () => {

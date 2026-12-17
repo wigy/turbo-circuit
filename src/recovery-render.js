@@ -11,19 +11,19 @@ const easeInOut = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2)
 const clamp01 = (u) => Math.max(0, Math.min(1, u));
 
 // Point just outside the screen edge nearest to p.
-function edgePoint(p) {
-  const d = [p.x, SCREEN.W - p.x, p.y, SCREEN.H - p.y];
+function edgePoint(p, scr = SCREEN) {
+  const d = [p.x, scr.W - p.x, p.y, scr.H - p.y];
   const m = Math.min(...d);
   if (m === d[0]) return { x: -OFF, y: p.y };
-  if (m === d[1]) return { x: SCREEN.W + OFF, y: p.y };
+  if (m === d[1]) return { x: scr.W + OFF, y: p.y };
   if (m === d[2]) return { x: p.x, y: -OFF };
-  return { x: p.x, y: SCREEN.H + OFF };
+  return { x: p.x, y: scr.H + OFF };
 }
 
 export function helicopterPose(car, t) {
   const r = car.recovery;
   const target = r.target;
-  const start = edgePoint(target);
+  const start = edgePoint(target, r.screen || SCREEN);
   const phase = r.phase;
   const tt = Math.max(0, t);
   const before = phase === 'wait' ? 0
@@ -70,7 +70,8 @@ export function drawRecovery(ctx, car, now = 0) {
   ctx.save();
   // The game never scrolls: keep everything inside the logical screen.
   ctx.beginPath();
-  ctx.rect(0, 0, SCREEN.W, SCREEN.H);
+  const scr = r.screen || SCREEN;
+  ctx.rect(0, 0, scr.W, scr.H);
   ctx.clip();
 
   if (pose.carVisible) {

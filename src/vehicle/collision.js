@@ -2,6 +2,7 @@ import {
   CAR_RADIUS, CAR_RESTITUTION, DESTROY_SPEED, WALL_RESTITUTION, WALL_TANGENT_KEEP,
 } from './constants.js';
 import { stepCar } from './dynamics.js';
+import { applyObstacles } from './hazards.js';
 
 export function destroyCar(car, cause) {
   car.state = 'destroyed';
@@ -63,13 +64,17 @@ export function resolveCars(cars) {
 }
 
 // inputs: map of car id -> { steer, throttle }.
-export function stepCars({ cars, inputs = {}, world, dt }) {
+export function stepCars({ cars, inputs = {}, world, dt, obstacles = [] }) {
   const events = [];
   for (const car of cars) {
     if (car.state !== 'running') continue;
     stepCar(car, inputs[car.id] || {}, dt);
     const ev = resolveWorld(car, world);
     if (ev) events.push(ev);
+    else {
+      const lost = applyObstacles(car, obstacles);
+      if (lost) events.push(lost);
+    }
   }
   resolveCars(cars);
   return events;

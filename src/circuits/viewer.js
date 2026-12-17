@@ -2,7 +2,13 @@
  * Track viewer: draws a circuit definition with toggleable layers.
  * Plain browser JS, no build step. Open circuits.html from any static server.
  */
-import { CIRCUITS } from './index.js';
+import { CIRCUITS, SUPER_SPEEDWAY } from './index.js';
+
+/** All nine circuits in menu order, the bonus last. */
+export const ALL_CIRCUITS = [...CIRCUITS, SUPER_SPEEDWAY];
+
+/** Select label for the circuit at `index` of ALL_CIRCUITS. */
+export const circuitLabel = (c, index) => (c === SUPER_SPEEDWAY ? `Bonus: ${c.name}` : `${index + 1}. ${c.name}`);
 
 export const LAYERS = [
   ['surfaces', 'Surfaces'],
@@ -209,9 +215,9 @@ function start() {
   const layerBox = document.getElementById('layers');
   const layers = Object.fromEntries(LAYERS.map(([key]) => [key, true]));
 
-  CIRCUITS.forEach((c, i) => select.add(new Option(`${i + 1}. ${c.name}`, String(i))));
+  ALL_CIRCUITS.forEach((c, i) => select.add(new Option(circuitLabel(c, i), String(i))));
 
-  const redraw = () => drawCircuit(ctx, CIRCUITS[Number(select.value)], layers);
+  const redraw = () => drawCircuit(ctx, ALL_CIRCUITS[Number(select.value)], layers);
   for (const [key, text] of LAYERS) {
     const label = document.createElement('label');
     const box = document.createElement('input');
@@ -225,10 +231,10 @@ function start() {
     layerBox.append(label);
   }
   select.addEventListener('change', () => {
-    location.hash = CIRCUITS[Number(select.value)].id;
+    location.hash = ALL_CIRCUITS[Number(select.value)].id;
     redraw();
   });
-  const fromHash = CIRCUITS.findIndex((c) => c.id === location.hash.slice(1));
+  const fromHash = ALL_CIRCUITS.findIndex((c) => c.id === location.hash.slice(1));
   if (fromHash >= 0) select.value = String(fromHash);
   redraw();
 }

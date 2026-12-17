@@ -96,6 +96,16 @@ test('standings while racing and after finishes', () => {
   assert.equal(getStandings(r).length, 4);
 });
 
+test('standings rank a car awaiting the start zone ahead of less progress', () => {
+  const r = mk([0, 1]);
+  for (const i of [1, 2, 3]) updateRace(r, 1, { h0: at(i) });
+  updateRace(r, 1, { h1: at(1) });
+  assert.equal(getCar(r, 'h0').nextCheckpoint, 0);
+  assert.deepEqual(getStandings(r), ['h0', 'h1', 'c2', 'c3']);
+  updateRace(r, 1, { h1: at(2), h0: { x: 500, y: 500 } });
+  assert.equal(getStandings(r)[0], 'h0');
+});
+
 test('finished cars stop progressing', () => {
   const r = mk();
   for (let l = 0; l < 3; l++) lap(r, 'h0');

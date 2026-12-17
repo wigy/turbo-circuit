@@ -70,9 +70,11 @@ export function getStandings(race) {
     const p = race.lastPositions && race.lastPositions[car.carId];
     return p ? centreDist(cps[car.nextCheckpoint], p) : Infinity;
   };
+  // nextCheckpoint 0 means all others are passed: the most progress within a lap
+  const prog = (car) => (car.nextCheckpoint === 0 ? cps.length : car.nextCheckpoint);
   const finished = race.finishOrder.map((id) => getCar(race, id));
   const rest = race.cars.filter((c) => c.finishPlace === null).sort((a, b) =>
-    b.lap - a.lap || b.nextCheckpoint - a.nextCheckpoint || cmp(dist(a), dist(b)) || a.gridIndex - b.gridIndex);
+    b.lap - a.lap || prog(b) - prog(a) || cmp(dist(a), dist(b)) || a.gridIndex - b.gridIndex);
   return [...finished, ...rest].map((c) => c.carId);
 }
 

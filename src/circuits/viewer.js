@@ -233,4 +233,4 @@ function start() {
   redraw();
 }
 
-if (typeof document !== 'undefined') start();
+if (typeof document !== 'undefined' && document.getElementById('view')) start();

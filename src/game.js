@@ -1,0 +1,140 @@
+// Minimal playable race wiring: one human (slot 0, WASD) against three computer cars.
+// Race lifecycle for obstacles: startRace on race start, update each tick after car
+// physics, drawObstacles after the track and before the cars, clear on race end.
+import { CIRCUITS, circuitForRace, distanceToWall, bridgeStatus } from './circuits/index.js';
+import { drawCircuit } from './circuits/viewer.js';
+import { createCar, stepCars, respawnCar } from './vehicle/index.js';
+import { CAR_RADIUS } from './vehicle/constants.js';
+import { createRace, updateRace, getResults } from './race/race.js';
+import { createAiField } from './ai/field.js';
+import { KEY_SETS } from './input/keysets.js';
+import { steerTarget, stepSteering, stepThrottle } from './input/smoothing.js';
+import { ObstacleManager, createPhysicsAdapter, drawObstacles, mulberry32 } from './obstacles/index.js';
+
+export const RESPAWN_DELAY = 2.5;
+const CHECKPOINT_PAD = 14;
+const LAYERS = { surfaces: true, walls: true, bridges: true, startLine: true };
+const COLOURS = ['#ffd400', '#ff4040', '#40a0ff', '#40e070'];
+
+export function circuitFor(raceNumber) {
+  try {
+    return circuitForRace(raceNumber);
+  } catch {
+    return CIRCUITS[(raceNumber - 1) % CIRCUITS.length];
+  }
+}
+
+// Race management wants checkpoint rectangles; circuits define segments.
+function checkpointRects(circuit) {
+  return circuit.checkpoints.map(({ a, b }) => ({
+    x: Math.min(a.x, b.x) - CHECKPOINT_PAD,
+    y: Math.min(a.y, b.y) - CHECKPOINT_PAD,
+    w: Math.abs(a.x - b.x) + 2 * CHECKPOINT_PAD,
+    h: Math.abs(a.y - b.y) + 2 * CHECKPOINT_PAD,
+  }));
+}
+
+export function createWorld(circuit) {
+  return {
+    classify(x, y, r) {
+      if (bridgeStatus(circuit, { x, y }).fallen) return { type: 'void' };
+      const d = distanceToWall(circuit, { x, y });
+      if (d >= r) return { type: 'road' };
+      const e = 0.5;
+      let nx = distanceToWall(circuit, { x: x + e, y }) - distanceToWall(circuit, { x: x - e, y });
+      let ny = distanceToWall(circuit, { x, y: y + e }) - distanceToWall(circuit, { x, y: y - e });
+      const len = Math.hypot(nx, ny) || 1;
+      nx /= len; ny /= len;
+      return { type: 'wall', nx, ny, depth: r - d };
+    },
+  };
+}
+
+export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.now() } = {}) {
+  const rng = mulberry32(seed >>> 0);
+  const game = {
+    raceNumber: startRaceNumber, time: 0, state: null, manager: null,
+    cars: [], race: null, world: null, circuit: null, drivers: {}, human: null, respawns: {},
+  };
+  let steer = 0;
+  let throttle = 0;
+
+  function startRace(raceNumber) {
+    const circuit = circuitFor(raceNumber);
+    game.raceNumber = raceNumber;
+    game.circuit = circuit;
+    game.world = createWorld(circuit);
+    game.race = createRace({
+      raceNumber, circuit: { ...circuit, checkpoints: checkpointRects(circuit) }, humans: [{ slot: 0, playerId: 'p1' }],
+    });
+    const ai = createAiField({ raceNumber, activeHumans: 1, line: circuit.racingLine, rng });
+    game.cars = game.race.cars.map((rc, i) => {
+      const slot = circuit.grid[i];
+      return createCar({ id: rc.carId, x: slot.x, y: slot.y, heading: slot.heading });
+    });
+    game.drivers = {};
+    ai.forEach((a, i) => { game.drivers[game.cars[i + 1].id] = a.driver; });
+    game.respawns = {};
+    steer = 0; throttle = 0;
+    game.manager = new ObstacleManager({ zones: circuit.obstacleZones, rng });
+    game.manager.startRace(raceNumber);
+  }
+
+  function endRace() {
+    game.manager.clear();
+    const results = getResults(game.race);
+    startRace(results.advancing.length ? game.raceNumber + 1 : 1); // game over restarts at race 1
+  }
+
+  function update(dt) {
+    game.time += dt;
+    const ks = KEY_SETS[0];
+    steer = stepSteering(steer, steerTarget(keys.has(ks.left), keys.has(ks.right)), dt);
+    throttle = stepThrottle(throttle, keys.has(ks.accelerate), dt);
+    const inputs = { [game.cars[0].id]: { steer, throttle } };
+    const worldView = { obstacles: game.manager.obstacles };
+    for (const car of game.cars) {
+      const d = game.drivers[car.id];
+      if (d && car.state === 'running') inputs[car.id] = d.update(car, dt, worldView);
+    }
+    const events = stepCars({ cars: game.cars, inputs, world: game.world, dt });
+    for (const ev of events) if (ev.type === 'destroyed') game.respawns[ev.carId] = { t: RESPAWN_DELAY, ...ev };
+    for (const [id, r] of Object.entries(game.respawns)) {
+      r.t -= dt;
+      if (r.t <= 0) {
+        respawnCar(game.cars.find((c) => c.id === id), r);
+        delete game.respawns[id];
+      }
+    }
+    // Only active (running) cars can touch obstacles.
+    const active = game.cars.filter((c) => c.state === 'running')
+      .map((c) => ({ id: c.id, x: c.x, y: c.y, radius: CAR_RADIUS }));
+    game.manager.update(dt, active, createPhysicsAdapter(() => game.cars));
+    const positions = {};
+    for (const c of game.cars) positions[c.id] = { x: c.x, y: c.y };
+    updateRace(game.race, dt, positions);
+    if (game.race.finished) endRace();
+  }
+
+  function render(ctx) {
+    drawCircuit(ctx, game.circuit, LAYERS);
+    drawObstacles(ctx, game.manager.obstacles, game.time);
+    game.cars.forEach((car, i) => {
+      if (car.state !== 'running') return;
+      ctx.save();
+      ctx.translate(car.x, car.y);
+      ctx.rotate(car.heading);
+      ctx.fillStyle = COLOURS[i];
+      ctx.fillRect(-CAR_RADIUS, -CAR_RADIUS * 0.6, CAR_RADIUS * 2, CAR_RADIUS * 1.2);
+      ctx.restore();
+    });
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 20px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`Race ${game.raceNumber}`, 12, 8);
+  }
+
+  startRace(startRaceNumber);
+  return { game, update, render, startRace };
+}

@@ -102,3 +102,24 @@ test('draw calls the entity callback after the static scene, inside the transfor
   assert.ok(log.indexOf('gate') < log.indexOf('entities'));
   assert.ok(log.indexOf('entities') < log.indexOf('restore'));
 });
+
+test('full frame draws entities in documented order and empty arrays do not throw', () => {
+  const log = [];
+  const ctx = new Proxy({}, { get: (t, k) => (...a) => {}, set: () => true });
+  const canvas = { width: 0, height: 0, getContext: () => ctx };
+  const scene = { drawTrack() {}, drawWalls() {}, drawBridges() {}, drawStartLine() {}, drawGate: () => log.push('gate') };
+  const rec = (n) => () => log.push(n);
+  const entities = { drawOil: rec('oil'), drawWrench: rec('wrench'), drawTornado: rec('tornado'), drawCar: rec('car'), drawHelicopter: rec('heli') };
+  const r = createRenderer(canvas, { scene, entities, hud: rec('hud'), window: { innerWidth: 800, innerHeight: 600, devicePixelRatio: 1 } });
+  const frame = {
+    circuit: {}, gate: { open: false },
+    cars: [{ id: 1 }], hazards: [{ type: 'tornado' }, { type: 'oil' }], wrenches: [{ x: 1, y: 1 }],
+    helicopters: [{ x: 0, y: 0 }], race: { number: 1, totalLaps: 3, elapsed: 1 },
+  };
+  const copy = structuredClone(frame);
+  r.draw(frame);
+  assert.deepEqual(log, ['gate', 'oil', 'wrench', 'tornado', 'car', 'heli', 'hud']);
+  assert.deepEqual(frame, copy);
+  const empty = { circuit: {}, cars: [], hazards: [], wrenches: [], helicopters: [], race: { number: 1, totalLaps: 3, elapsed: 0 } };
+  assert.doesNotThrow(() => r.draw(empty));
+});

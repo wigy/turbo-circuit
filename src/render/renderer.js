@@ -1,6 +1,8 @@
 import { computeViewport, WORLD_WIDTH, WORLD_HEIGHT } from './viewport.js';
 import { theme } from './theme.js';
 import * as scene from './scene.js';
+import * as entities from './entities.js';
+import { drawHud } from './hud.js';
 
 /**
  * frame = { circuit: {width?, height?, surfaces, walls, bridges, gate, startLine}, gate: {open} }
@@ -10,6 +12,8 @@ import * as scene from './scene.js';
  */
 export function createRenderer(canvas, deps = {}) {
   const s = deps.scene || scene;
+  const e = deps.entities || entities;
+  const hud = deps.hud || drawHud;
   const ctx = canvas.getContext('2d');
   let vp = { scale: 1, offsetX: 0, offsetY: 0 };
   let world = { w: WORLD_WIDTH, h: WORLD_HEIGHT };
@@ -48,6 +52,13 @@ export function createRenderer(canvas, deps = {}) {
     s.drawStartLine(ctx, c.startLine);
     s.drawGate(ctx, c.gate, !!(frame.gate && frame.gate.open));
     if (drawEntities) drawEntities(ctx);
+    const t = (frame.race && frame.race.elapsed) || 0;
+    for (const h of frame.hazards || []) if (h.type === 'oil') e.drawOil(ctx, h);
+    if (Array.isArray(frame.wrenches)) for (const w of frame.wrenches) e.drawWrench(ctx, w);
+    for (const h of frame.hazards || []) if (h.type === 'tornado') e.drawTornado(ctx, h, t);
+    for (const car of frame.cars || []) e.drawCar(ctx, car, t);
+    for (const hc of frame.helicopters || []) e.drawHelicopter(ctx, hc, t);
+    if (frame.cars || frame.race) hud(ctx, frame, world);
     ctx.restore();
   }
 

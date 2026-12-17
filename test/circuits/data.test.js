@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { CIRCUITS } from '../../src/circuits/index.js';
+import { CIRCUITS, SUPER_SPEEDWAY } from '../../src/circuits/index.js';
 import { validateCircuit } from '../../src/circuits/schema.js';
 import {
   bridgeStatus,
@@ -11,6 +11,7 @@ import {
 } from '../../src/circuits/geometry.js';
 
 const MARGIN = 40;
+const ALL = [...CIRCUITS, SUPER_SPEEDWAY];
 const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
 const onAsphalt = (c, p) => surfaceAt(c, p) === 'asphalt' || bridgeStatus(c, p).onBridge;
 const loopSegments = (pts) => pts.map((a, i) => ({ a, b: pts[(i + 1) % pts.length] }));
@@ -48,14 +49,39 @@ function arcLength(pts, from, to) {
 }
 
 test('circuit ids are unique and the registry is in race order', () => {
-  const ids = CIRCUITS.map((c) => c.id);
+  assert.equal(CIRCUITS.length, 8);
+  assert.ok(SUPER_SPEEDWAY);
+  const ids = ALL.map((c) => c.id);
+  assert.equal(ids.length, 9);
   assert.equal(new Set(ids).size, ids.length);
-  assert.deepEqual(ids, ['oval-warm-up', 'figure-eight', 'hairpin-hills', 'bridge-run']);
+  assert.deepEqual(ids, [
+    'oval-warm-up', 'figure-eight', 'hairpin-hills', 'bridge-run',
+    'chicane-alley', 'sand-trap', 'overpass', 'spiral-finale', 'super-speedway',
+  ]);
 });
 
-for (const [index, c] of CIRCUITS.entries()) {
+test('the Super Speedway is the fastest, widest and busiest circuit', () => {
+  const asphaltWidth = (c) => {
+    const [a, b] = c.startLine ? [c.startLine.a, c.startLine.b] : [];
+    return dist(a, b);
+  };
+  for (const c of CIRCUITS) {
+    assert.ok(asphaltWidth(SUPER_SPEEDWAY) > asphaltWidth(c), `wider than ${c.id}`);
+    assert.ok(SUPER_SPEEDWAY.obstacleZones.length > c.obstacleZones.length, `more zones than ${c.id}`);
+  }
+  assert.equal(Math.max(...SUPER_SPEEDWAY.racingLine.map((p) => p.speed)), 1);
+  assert.equal(SUPER_SPEEDWAY.bridges.length, 0);
+});
+
+test('Sand Trap has sand and is wider than the early circuits', () => {
+  const sandTrap = CIRCUITS[5];
+  assert.ok(sandTrap.surfaces.filter((s) => s.type === 'sand').length >= 4);
+  assert.ok(dist(sandTrap.startLine.a, sandTrap.startLine.b) > dist(CIRCUITS[0].startLine.a, CIRCUITS[0].startLine.b));
+});
+
+for (const [index, c] of ALL.entries()) {
   test(`${c.name}: passes schema validation`, () => {
-    const others = CIRCUITS.filter((_, i) => i !== index).map((o) => o.id);
+    const others = ALL.filter((_, i) => i !== index).map((o) => o.id);
     assert.deepEqual(validateCircuit(c, { existingIds: others }), []);
   });
 
@@ -153,8 +179,11 @@ for (const [index, c] of CIRCUITS.entries()) {
 }
 
 test('bridges sit on the self-crossings of the racing line', () => {
-  const expected = { 'oval-warm-up': 0, 'figure-eight': 1, 'hairpin-hills': 0, 'bridge-run': 2 };
-  for (const c of CIRCUITS) {
+  const expected = {
+    'oval-warm-up': 0, 'figure-eight': 1, 'hairpin-hills': 0, 'bridge-run': 2,
+    'chicane-alley': 0, 'sand-trap': 0, overpass: 3, 'spiral-finale': 1, 'super-speedway': 0,
+  };
+  for (const c of ALL) {
     const segs = loopSegments(c.racingLine);
     let crossings = 0;
     for (let i = 0; i < segs.length; i++) {
@@ -173,7 +202,7 @@ test('bridges sit on the self-crossings of the racing line', () => {
 });
 
 test('walls are open along bridges', () => {
-  for (const c of CIRCUITS) {
+  for (const c of ALL) {
     for (const b of c.bridges) {
       for (const w of c.walls) {
         for (let i = 0; i + 1 < w.points.length; i++) {

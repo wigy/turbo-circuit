@@ -17,7 +17,7 @@ export function buildHudModel(frame) {
     const finished = car.state === 'finished';
     const lap = clampLap(car.lap ?? frame.lap);
     const position = car.position ?? frame.position;
-    const wrenches = car.wrenches ?? (typeof frame.wrenches === 'number' ? frame.wrenches : 0);
+    const wrenches = car.wrenches ?? 0;
     const posText = position ? ordinal(position) : '-';
     const lapText = finished ? 'FINISHED' : `LAP ${Math.min(lap, total)}/${total}`;
     return { car, finished, position, wrenches, posText, lapText };

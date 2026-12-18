@@ -28,7 +28,48 @@ function outerAsphaltEdges(surfaces) {
       edges.push([p, q, key]);
     }
   }
-  return edges.filter((e) => counts.get(e[2]) === 1);
+  const asphalt = surfaces.filter((x) => x.type === 'asphalt' && x.polygon && x.polygon.length >= 3).map((x) => x.polygon);
+  const out = [];
+  for (const [p, q, key] of edges) {
+    if (counts.get(key) !== 1) continue;
+    // Walk the edge in short pieces and keep the runs that have open ground on at least one side.
+    const len = Math.hypot(q.x - p.x, q.y - p.y);
+    const n = Math.max(1, Math.ceil(len / 6));
+    const at = (t) => ({ x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t });
+    let runStart = null;
+    for (let i = 0; i < n; i++) {
+      const a = at(i / n);
+      const b = at((i + 1) / n);
+      if (isInterior(a, b, asphalt)) {
+        if (runStart) out.push([runStart, a]);
+        runStart = null;
+      } else if (!runStart) runStart = a;
+    }
+    if (runStart) out.push([runStart, q]);
+  }
+  return out;
+}
+
+function inPolygon(x, y, poly) {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i];
+    const b = poly[j];
+    if (a.y > y !== b.y > y && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}
+
+/** True when both sides of the edge lie inside asphalt (e.g. a corridor edge lying across the road). */
+function isInterior(p, q, asphalt) {
+  const len = Math.hypot(q.x - p.x, q.y - p.y);
+  if (!len) return false;
+  const mx = (p.x + q.x) / 2;
+  const my = (p.y + q.y) / 2;
+  const nx = (-(q.y - p.y) / len) * 0.75;
+  const ny = ((q.x - p.x) / len) * 0.75;
+  const covered = (x, y) => asphalt.some((poly) => inPolygon(x, y, poly));
+  return covered(mx + nx, my + ny) && covered(mx - nx, my - ny);
 }
 
 function strokeEdges(ctx, edges) {
@@ -54,10 +95,12 @@ export function drawTrack(ctx, surfaces) {
     ctx.lineWidth = theme.trackShadowWidth;
     strokeEdges(ctx, outer);
   }
+  let layered = false; // true once a non-grass surface was drawn
   for (const surf of list) {
     if (!surf.polygon || surf.polygon.length < 3) continue;
-    // The cached background draws the grass; filling it here would hide the stripes.
-    if (surf.type === 'grass') continue;
+    // The cached background draws the base grass; only grass layered over other surfaces is filled here.
+    if (surf.type === 'grass' && !layered) continue;
+    if (surf.type !== 'grass') layered = true;
     pathPoints(ctx, surf.polygon, true);
     ctx.fillStyle = theme.surfaces[surf.type] || theme.track;
     ctx.fill();
@@ -82,7 +125,7 @@ export function drawTrack(ctx, surfaces) {
   }
 }
 
-/** walls = [{points:[{x,y}], closed?: boolean}]; dark base stroke, a white stroke and a dashed red stroke on top (red/white hazard stripes). */
+/** walls = [{points:[{x,y}], closed?: boolean}]; dark base stroke and a dashed red stroke on top (hazard stripes). */
 export function drawWalls(ctx, walls) {
   for (const wall of walls || []) {
     if (!wall.points || wall.points.length < 2) continue;
@@ -95,8 +138,6 @@ export function drawWalls(ctx, walls) {
     const [d1, d2] = theme.wallDash;
     ctx.save();
     ctx.lineWidth = theme.wallStripeWidth;
-    ctx.strokeStyle = theme.wallStripeWhite;
-    ctx.stroke();
     ctx.setLineDash([d1, d2]);
     ctx.strokeStyle = theme.wallStripeRed;
     ctx.stroke();

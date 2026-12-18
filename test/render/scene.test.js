@@ -25,11 +25,11 @@ test('gate draws differently open and closed', () => {
   assert.ok(!b.props.some(([k]) => k === 'shadowBlur'));
   assert.ok(b.calls.includes('lineTo'));
 });
-test('walls: three strokes per wall (dark base, white, dashed red)', () => {
+test('walls: two strokes per wall (dark base, dashed red)', () => {
   const c = fakeCtx();
   const w = { points: [{ x: 0, y: 0 }, { x: 5, y: 5 }] };
   drawWalls(c, [w, w, w]);
-  assert.equal(c.calls.filter((x) => x === 'stroke').length, 9);
+  assert.equal(c.calls.filter((x) => x === 'stroke').length, 6);
   assert.equal(c.calls.filter((x) => x === 'setLineDash').length, 3);
 });
 test('bridges: shadow and deck per bridge', () => {
@@ -97,4 +97,20 @@ test('track: kerb and shadow skip the edge shared by adjacent asphalt quads', ()
   drawTrack(c, [{ type: 'asphalt', polygon: q1 }, { type: 'asphalt', polygon: q2 }]);
   // Fill paths: 2 x 3 lineTo. Edge strokes: 6 outer edges x 3 passes (shadow, red, white); with the seam it would be 8 x 3.
   assert.equal(c.calls.filter((x) => x === 'lineTo').length, 2 * 3 + 6 * 3);
+});
+
+test('track: kerb skips corridor edges that lie inside the road', () => {
+  const road = [{ x: 0, y: 0 }, { x: 100, y: 0 }, { x: 100, y: 20 }, { x: 0, y: 20 }];
+  // Corridor overlapping the road, sharing no edges: its short ends are interior, only the long sides poke out.
+  const corridor = [{ x: 40, y: 10 }, { x: 60, y: 10 }, { x: 60, y: 60 }, { x: 40, y: 60 }];
+  const c = fakeCtx();
+  drawTrack(c, [{ type: 'asphalt', polygon: road }, { type: 'asphalt', polygon: corridor }]);
+  // Kerb strokes are moveTo followed by lineTo; none may run along y=10 between the corridor's x=40..60.
+  const segs = [];
+  c.full.forEach(([k, a], i) => { if (k === 'moveTo' && c.full[i + 1][0] === 'lineTo' && c.full[i + 2][0] !== 'lineTo') segs.push([a, c.full[i + 1][1]]); });
+  assert.ok(segs.length > 0);
+  assert.ok(!segs.some(([a, b]) => a[1] === 10 && b[1] === 10 && Math.min(a[0], b[0]) >= 40 && Math.max(a[0], b[0]) <= 60));
+  // The road's bottom edge is open only across the corridor mouth, so it is still kerbed on both sides of it.
+  assert.ok(segs.some(([a, b]) => a[1] === 20 && b[1] === 20 && Math.min(a[0], b[0]) < 40));
+  assert.ok(!segs.some(([a, b]) => a[1] === 20 && b[1] === 20 && Math.min(a[0], b[0]) > 41 && Math.max(a[0], b[0]) < 59));
 });

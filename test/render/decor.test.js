@@ -19,7 +19,7 @@ test('grassLayout is stable and inside the world', () => {
 test('layoutFor is memoised; drawBackground falls back to a plain fill without a document', () => {
   assert.equal(layoutFor('a', 960, 720), layoutFor('a', 960, 720));
   const calls = [];
-  const ctx = new Proxy({}, { get: (t, k) => (...a) => calls.push(k), set: () => true });
+  const ctx = new Proxy({}, { get: (t, k) => (k === 'getTransform' ? undefined : (...a) => calls.push(k)), set: () => true });
   drawBackground(ctx, 960, 720, layoutFor('a', 960, 720));
   assert.deepEqual(calls, ['fillRect']);
 });

@@ -63,8 +63,8 @@ function offscreen(w, h) {
   try {
     if (typeof document === 'undefined' || !document.createElement) return null;
     const c = document.createElement('canvas');
-    c.width = w;
-    c.height = h;
+    c.width = Math.max(1, Math.round(w));
+    c.height = Math.max(1, Math.round(h));
     return c.getContext && c.getContext('2d') ? c : null;
   } catch {
     // Browser-only drawing helper: no server to report to; fall back to the plain fill.
@@ -72,21 +72,34 @@ function offscreen(w, h) {
   }
 }
 
-/** Draws the grass background. layout.key (circuit id) names the cached offscreen layer. */
+/** Pixel scale of the current transform (window scale x devicePixelRatio), clamped and rounded to 0.25. */
+function pixelScale(ctx) {
+  const m = typeof ctx.getTransform === 'function' ? ctx.getTransform() : null;
+  const s = m && m.a > 0 ? m.a : 1;
+  return Math.min(4, Math.max(1, Math.ceil(s * 4) / 4));
+}
+
+/** Draws the grass background. layout.key (circuit id) names the cached offscreen layer, made at the pixel scale. */
 export function drawBackground(ctx, w, h, layout) {
   if (!layout) {
     ctx.fillStyle = theme.grass;
     ctx.fillRect(0, 0, w, h);
     return;
   }
+  const scale = pixelScale(ctx);
   const key = `${layout.key ?? ''}:${w}x${h}`;
-  let layer = cache.get(key);
-  if (layer === undefined) {
-    layer = offscreen(w, h);
-    if (layer) paintLayout(layer.getContext('2d'), w, h, layout);
-    cache.set(key, layer);
+  let entry = cache.get(key);
+  if (!entry || entry.scale !== scale) {
+    const layer = offscreen(w * scale, h * scale);
+    if (layer) {
+      const lctx = layer.getContext('2d');
+      lctx.scale(scale, scale);
+      paintLayout(lctx, w, h, layout);
+    }
+    entry = { layer, scale };
+    cache.set(key, entry);
   }
-  if (layer) ctx.drawImage(layer, 0, 0);
+  if (entry.layer) ctx.drawImage(entry.layer, 0, 0, w, h);
   else {
     ctx.fillStyle = theme.grass;
     ctx.fillRect(0, 0, w, h);

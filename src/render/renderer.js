@@ -1,5 +1,5 @@
 import { computeViewport, WORLD_WIDTH, WORLD_HEIGHT } from './viewport.js';
-import { theme } from './theme.js';
+import { drawBackground, layoutFor } from './decor.js';
 import * as scene from './scene.js';
 import * as entities from './entities.js';
 import { drawHud } from './hud.js';
@@ -45,13 +45,12 @@ export function createRenderer(canvas, deps = {}) {
     ctx.save();
     ctx.translate(vp.offsetX, vp.offsetY);
     ctx.scale(vp.scale, vp.scale);
-    ctx.fillStyle = theme.grass;
-    ctx.fillRect(0, 0, world.w, world.h);
+    drawBackground(ctx, world.w, world.h, layoutFor(c.id, world.w, world.h));
     s.drawTrack(ctx, c.surfaces);
     s.drawWalls(ctx, c.walls);
     s.drawBridges(ctx, c.bridges);
     s.drawStartLine(ctx, c.startLine);
-    s.drawGate(ctx, c.gate, !!(frame.gate && frame.gate.open));
+    s.drawGate(ctx, c.gate, !!(frame.gate && frame.gate.open), frame.time || 0);
     if (drawEntities) drawEntities(ctx);
     const t = (frame.race && frame.race.elapsed) || 0;
     for (const h of frame.hazards || []) if (h.type === 'oil') e.drawOil(ctx, h);

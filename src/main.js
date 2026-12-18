@@ -11,12 +11,14 @@ import { createDriver } from './ai/driver.js';
 import { KEY_SETS } from './input/keysets.js';
 import { steerTarget, stepSteering, stepThrottle } from './input/smoothing.js';
 import { startRecovery, updateRecovery, isRecovering } from './recovery.js';
-import { drawRecovery } from './recovery-render.js';
 import { GameStateMachine } from './core/state.js';
 import { Game } from './core/game.js';
 import { Screens } from './ui/screens.js';
 import { createStubModules } from './modules/stubs.js';
 import { createRenderer } from './render/renderer.js';
+import { frameFromRace } from './render/frame.js';
+import { helicopterPose } from './recovery-render.js';
+import { createRace, updateRace } from './race/race.js';
 import { createEmitter } from './core/events.js';
 import { bindAudio } from './audio/bindings.js';
 
@@ -24,19 +26,25 @@ import { bindAudio } from './audio/bindings.js';
 const circuit = CIRCUITS[0];
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
-const COLORS = ['#ff3b3b', '#3bb0ff', '#ffd23b', '#46d36a'];
 const screen = { W: circuit.width, H: circuit.height };
 const track = { centerline: circuit.racingLine, bridges: [], obstacles: [], gate: null };
 
-const cars = circuit.grid.slice(0, 4).map((g, i) => {
-  const car = createCar({ id: `car${i}`, x: g.x, y: g.y, heading: g.heading });
-  car.color = COLORS[i];
-  car.angle = g.heading;
-  car.human = i === 0;
-  car.driver = i === 0 ? null : createDriver({ line: circuit.racingLine, skill: { maxSpeedFactor: 0.8 } });
-  car.input = { steer: 0, throttle: 0 };
-  return car;
-});
+// The human's playerId is its numeric index so it matches the upgrade state's players[].
+function newRace(raceNumber) {
+  return createRace({ raceNumber, circuit, humans: [{ slot: 0, playerId: 0 }] });
+}
+function newCars(r) {
+  return circuit.grid.slice(0, 4).map((g, i) => {
+    const car = createCar({ id: r.cars[i].carId, x: g.x, y: g.y, heading: g.heading });
+    car.angle = g.heading;
+    car.human = i === 0;
+    car.driver = i === 0 ? null : createDriver({ line: circuit.racingLine, skill: { maxSpeedFactor: 0.8 } });
+    car.input = { steer: 0, throttle: 0 };
+    return car;
+  });
+}
+let race = newRace(1);
+const cars = newCars(race);
 
 const down = new Set();
 addEventListener('keydown', (e) => down.add(e.code));
@@ -81,6 +89,7 @@ function sceneUpdate(dt) {
       car.input = car.driver.update(car, dt, { obstacles: [] });
     }
   }
+  updateRace(race, dt, Object.fromEntries(cars.map((c) => [c.id, { x: c.x, y: c.y, destroyed: c.state === 'destroyed' }])), game.machine.upgrades || undefined);
   const inputs = Object.fromEntries(cars.map((c) => [c.id, c.input]));
   const events = stepCars({ cars, inputs, world, dt });
   for (const ev of events) {
@@ -95,31 +104,17 @@ function sceneUpdate(dt) {
   }
 }
 
-function drawCar(car) {
-  ctx.save();
-  ctx.translate(car.x, car.y);
-  ctx.rotate(car.heading);
-  ctx.fillStyle = car.color;
-  ctx.fillRect(-12, -7, 24, 14);
-  ctx.fillStyle = '#111';
-  ctx.fillRect(2, -5, 6, 10);
-  ctx.restore();
-}
-
-// Static scene first (renderer clears and sets the shared viewport transform),
-// then the dynamic entities on top in the same transform.
+// The renderer draws the static scene, then cars, helicopters and the HUD from the frame.
 const renderer = createRenderer(canvas);
 addEventListener('resize', () => renderer.resize());
-const frame = { circuit, gate: { open: false } };
-
-function drawEntities(c) {
-  // The normal sprite is hidden while destroyed or recovering; drawRecovery shows wreck/new car.
-  for (const car of cars) if (car.state === 'running' && !isRecovering(car)) drawCar(car);
-  for (const car of cars) drawRecovery(c, car, clock);
-}
 
 function sceneRender() {
-  renderer.draw(frame, drawEntities);
+  const up = game.machine.upgrades;
+  const wrenchCounts = {};
+  if (up) up.players.forEach((p, i) => { wrenchCounts[i] = p.wrenches; });
+  renderer.draw(frameFromRace({
+    circuit, race, cars, wrenchCounts, gateOpen: false, elapsed: clock, helicopterPose,
+  }));
 }
 
 // The game core drives menu/results/shop screens; the track scene (cars and
@@ -145,6 +140,11 @@ const game = new Game({
 // Next race setup: the human car gets its stats scaled by the purchased upgrade levels.
 game.machine.onChange((state) => {
   const up = game.machine.upgrades;
+  if (state === 'RACE') {
+    // Fresh race for the current race number: new wrenches, cars back on the grid.
+    race = newRace(Math.max(1, game.machine.raceNumber));
+    cars.splice(0, cars.length, ...newCars(race));
+  }
   if (state === 'RACE' && up) cars[0].stats = applyUpgrades(DEFAULT_STATS, up.players[0].levels);
 });
 

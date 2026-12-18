@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { RECOVERY } from '../src/recovery.js';
-import { helicopterPose, drawRecovery, SCREEN } from '../src/recovery-render.js';
+import { helicopterPose, SCREEN } from '../src/recovery-render.js';
 
 const mk = (phase, t) => ({ x: 100, y: 100, angle: 0, recovery: { phase, t, target: { x: 300, y: 200, angle: 0 } } });
 const offScreen = (p) => p.x < 0 || p.y < 0 || p.x > SCREEN.W || p.y > SCREEN.H;
@@ -35,18 +35,4 @@ test('rotorAngle increases with time and pose is deterministic', () => {
   const b = helicopterPose(mk('flyIn', 0.4), 0.4);
   assert.ok(b.rotorAngle > a.rotorAngle);
   assert.deepEqual(helicopterPose(mk('flyIn', 0.2), 0.2), a);
-});
-
-test('drawRecovery makes no draw calls when not recovering', () => {
-  const calls = [];
-  const ctx = new Proxy({}, { get: (_, k) => (...args) => calls.push(k) });
-  drawRecovery(ctx, { x: 0, y: 0, recovery: null }, 0);
-  assert.equal(calls.length, 0);
-});
-
-test('drawRecovery draws for each recovering car', () => {
-  const calls = [];
-  const ctx = new Proxy({}, { get: (_, k) => (...args) => calls.push(k), set: () => true });
-  drawRecovery(ctx, mk('flyIn', 0.5), 0);
-  assert.ok(calls.includes('stroke'));
 });

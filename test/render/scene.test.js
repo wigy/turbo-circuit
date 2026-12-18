@@ -114,3 +114,13 @@ test('track: kerb skips corridor edges that lie inside the road', () => {
   assert.ok(segs.some(([a, b]) => a[1] === 20 && b[1] === 20 && Math.min(a[0], b[0]) < 40));
   assert.ok(!segs.some(([a, b]) => a[1] === 20 && b[1] === 20 && Math.min(a[0], b[0]) > 41 && Math.max(a[0], b[0]) < 59));
 });
+
+test('track: outer edges are cached per surfaces array', () => {
+  const surfaces = [{ type: 'asphalt', polygon: sq }];
+  const a = fakeCtx(); const b = fakeCtx();
+  drawTrack(a, surfaces);
+  surfaces[0].polygon = [{ x: 0, y: 0 }, { x: 50, y: 0 }, { x: 50, y: 50 }]; // would change edges if recomputed
+  drawTrack(b, surfaces);
+  const lines = (c) => c.full.filter(([k]) => k === 'lineTo').map(([, a]) => a.join(','));
+  assert.deepEqual(lines(a).slice(0, 3), lines(b).slice(0, 3));
+});

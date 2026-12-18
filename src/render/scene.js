@@ -85,9 +85,23 @@ function strokeEdges(ctx, edges) {
  * surfaces = [{type: 'asphalt'|'grass'|'sand'|'gravel', polygon: [{x,y}]}]; drawn in order, filled by type.
  * Asphalt gets a shadow and a red/white kerb only on its outer edges (not on seams between asphalt pieces).
  */
+const outerCache = new WeakMap();
+const NO_EDGES = [];
+
+/** Outer edges depend only on the static surfaces, so they are computed once per surfaces array. */
+function cachedOuterEdges(list) {
+  if (!Array.isArray(list)) return outerAsphaltEdges(list);
+  let edges = outerCache.get(list);
+  if (!edges) {
+    edges = outerAsphaltEdges(list);
+    outerCache.set(list, edges);
+  }
+  return edges;
+}
+
 export function drawTrack(ctx, surfaces) {
-  const list = surfaces || [];
-  const outer = outerAsphaltEdges(list);
+  const list = surfaces || NO_EDGES;
+  const outer = cachedOuterEdges(list);
   if (outer.length) {
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
@@ -183,14 +197,26 @@ function drawPlanks(ctx, b) {
 }
 
 /** bridges = [{points: [{x,y}], width}] centreline with width; deck filled once, rails on both sides. */
+const bridgeCache = new WeakMap();
+
+function bridgeGeometry(b) {
+  let g = bridgeCache.get(b);
+  if (!g) {
+    const left = offsetSide(b.points, b.width / 2);
+    const right = offsetSide(b.points, -b.width / 2);
+    const outline = [...left, ...[...right].reverse()];
+    const so = theme.bridgeShadowOffset;
+    g = { left, right, outline, shadow: outline.map((p) => ({ x: p.x + so, y: p.y + so })) };
+    bridgeCache.set(b, g);
+  }
+  return g;
+}
+
 export function drawBridges(ctx, bridges) {
   for (const b of bridges || []) {
     if (!b.points || b.points.length < 2) continue;
-    const left = offsetSide(b.points, b.width / 2);
-    const right = offsetSide(b.points, -b.width / 2);
-    const outline = [...left, ...right.reverse()];
-    const so = theme.bridgeShadowOffset;
-    pathPoints(ctx, outline.map((p) => ({ x: p.x + so, y: p.y + so })), true);
+    const { left, right, outline, shadow } = bridgeGeometry(b);
+    pathPoints(ctx, shadow, true);
     ctx.fillStyle = theme.bridgeShadow;
     ctx.fill();
     pathPoints(ctx, outline, true);
@@ -202,7 +228,7 @@ export function drawBridges(ctx, bridges) {
     drawPlanks(ctx, b);
     ctx.strokeStyle = theme.bridgeRail;
     ctx.lineWidth = theme.bridgeRailWidth;
-    for (const side of [left, offsetSide(b.points, -b.width / 2)]) {
+    for (const side of [left, right]) {
       pathPoints(ctx, side, false);
       ctx.stroke();
     }

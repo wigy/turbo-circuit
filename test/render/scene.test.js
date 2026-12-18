@@ -84,7 +84,7 @@ test('bridges: plank spacing is even across short segments', () => {
   const c = fakeCtx();
   const pts = Array.from({ length: 41 }, (_, i) => ({ x: i * 3, y: 0 }));
   drawBridges(c, [{ points: pts, width: 10 }]);
-  const xs = c.full.filter(([k]) => k === 'moveTo').map(([, a]) => a[0]);
+  const xs = c.full.filter(([k, a], i) => k === 'moveTo' && c.full[i + 1][0] === 'lineTo' && c.full[i + 1][1][0] === a[0]).map(([, a]) => a[0]);
   const gaps = xs.slice(1).map((x, i) => x - xs[i]);
   assert.ok(gaps.length > 3);
   for (const g of gaps) assert.ok(Math.abs(g - gaps[0]) < 1e-6);

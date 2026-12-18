@@ -1,5 +1,5 @@
 import { buildHudModel } from './hudModel.js';
-import { theme } from './theme.js';
+import { theme, palette } from './theme.js';
 
 /** Draws the HUD in world space from the frame. Reads only. */
 export function drawHud(ctx, frame, world = { w: 960, h: 720 }) {
@@ -12,7 +12,7 @@ export function drawHud(ctx, frame, world = { w: 960, h: 720 }) {
   ctx.fillText(m.title.text, world.w / 2, m.title.y);
   ctx.textAlign = 'left';
   for (const p of m.panels) {
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillStyle = palette.panel;
     ctx.fillRect(p.x - 4, p.y + 20, 288, 24);
     if (p.highlight) {
       ctx.strokeStyle = theme.hudHighlight;

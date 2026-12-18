@@ -54,7 +54,7 @@ function fill(doc, el, heading, parts = [], headingClass = 'heading') {
 }
 
 export function buildMenu(doc, el, selected = 0) {
-  const panel = fill(doc, el, 'TURBO CIRCUIT', [make(doc, 'p', 'hint', formatMenu(0))], 'logo');
+  const panel = fill(doc, el, 'TURBO CIRCUIT', [make(doc, 'p', 'hint', formatMenu(0).split(',')[0])], 'logo');
   const chips = make(doc, 'div', 'chips');
   KEY_SETS.forEach((_, i) => {
     const chip = make(doc, 'div', 'chip' + (selected === i + 1 ? ' selected' : ''));

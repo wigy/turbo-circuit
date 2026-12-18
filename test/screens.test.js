@@ -88,3 +88,16 @@ test('CSS custom properties match theme.palette', () => {
     assert.ok(css.includes(`--${name}: ${val};`), `--${name}`);
   }
 });
+
+test('shop overlay uses the shared panel and heading', async () => {
+  const { renderShop } = await import('../js/shopView.js');
+  const { createShop } = await import('../js/shop.js');
+  const { createUpgradeState } = await import('../js/upgrades.js');
+  const doc = makeDoc();
+  const el = doc.getElementById('screen-shop');
+  renderShop(el, createShop(createUpgradeState(2), [0, 1]), doc);
+  assert.equal(cls(el, 'panel').length, 1);
+  assert.equal(cls(el, 'heading').length, 1);
+  assert.equal(cls(el, 'shop-panel').length, 2);
+  assert.match(el.text(), /Upgrade shop/);
+});

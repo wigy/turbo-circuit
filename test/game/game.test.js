@@ -79,3 +79,15 @@ test('obstacle contacts are forwarded to onEvent as controlLost', () => {
   assert.equal(lost.length, 1);
   assert.equal(lost[0].kind, 'oil');
 });
+
+test('a human car collects a wrench and the HUD frame reports the count', async () => {
+  const { createUpgradeState } = await import('../../js/upgrades.js');
+  const up = createUpgradeState(1);
+  const { game, update, frame } = createGame({ startRaceNumber: 1, seed: 5, getUpgrades: () => up });
+  const w = game.race.wrenches[0];
+  game.cars[0].x = w.x; game.cars[0].y = w.y;
+  update(1 / 60);
+  assert.equal(w.taken, true);
+  assert.equal(up.players[0].wrenches, 1);
+  assert.ok(frame());
+});

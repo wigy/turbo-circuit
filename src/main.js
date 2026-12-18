@@ -30,6 +30,7 @@ let humanIds = [];
 let finish = null;
 const sim = createGame({
   keys,
+  getUpgrades: () => game.machine.upgrades,
   onEvent: (ev) => {
     if (!raceActive) return;
     if (ev.type === 'controlLost') audioEvents.emit('controlLost', ev);

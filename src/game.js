@@ -50,7 +50,7 @@ export function createWorld(circuit) {
   };
 }
 
-export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.now(), onRaceEnd = null, onEvent = null } = {}) {
+export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.now(), onRaceEnd = null, onEvent = null, getUpgrades = () => null } = {}) {
   const rng = mulberry32(seed >>> 0);
   const game = {
     raceNumber: startRaceNumber, time: 0, state: null, manager: null,
@@ -128,16 +128,19 @@ export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.
     const obstacleEvents = game.manager.update(dt, active, createPhysicsAdapter(() => game.cars));
     if (onEvent) for (const ev of obstacleEvents) onEvent(ev);
     const positions = {};
-    for (const c of game.cars) positions[c.id] = { x: c.x, y: c.y };
-    updateRace(game.race, dt, positions);
+    for (const c of game.cars) positions[c.id] = { x: c.x, y: c.y, destroyed: c.state === 'destroyed' };
+    updateRace(game.race, dt, positions, getUpgrades() || undefined);
     if (game.race.finished) endRace();
   }
 
   // The renderer draws the static scene, then cars, helicopters and the HUD from this
   // frame. Hazards are left out of it: drawEntities draws them with drawObstacles.
   function frame() {
+    const up = getUpgrades();
+    const wrenchCounts = {};
+    if (up) up.players.forEach((p, i) => { wrenchCounts[i] = p.wrenches; });
     return frameFromRace({
-      circuit: game.circuit, race: game.race, cars: game.cars, gateOpen: false, elapsed: game.time, helicopterPose,
+      circuit: game.circuit, race: game.race, cars: game.cars, wrenchCounts, gateOpen: false, elapsed: game.time, helicopterPose,
     });
   }
 

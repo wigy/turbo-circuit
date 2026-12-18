@@ -6,39 +6,79 @@ function pathPoints(ctx, pts, close) {
   if (close) ctx.closePath();
 }
 
-/** surfaces = [{type: 'asphalt'|'grass'|'sand'|'gravel', polygon: [{x,y}]}]; drawn in order, filled by type. */
+const edgeKey = (p, q) => {
+  const f = (v) => Math.round(v * 100);
+  const k1 = `${f(p.x)},${f(p.y)}`;
+  const k2 = `${f(q.x)},${f(q.y)}`;
+  return k1 < k2 ? `${k1}|${k2}` : `${k2}|${k1}`;
+};
+
+/** Edges of asphalt polygons that are not shared with another asphalt polygon (the outer track edges). */
+function outerAsphaltEdges(surfaces) {
+  const counts = new Map();
+  const edges = [];
+  for (const surf of surfaces) {
+    if (surf.type !== 'asphalt' || !surf.polygon || surf.polygon.length < 3) continue;
+    const poly = surf.polygon;
+    for (let i = 0; i < poly.length; i++) {
+      const p = poly[i];
+      const q = poly[(i + 1) % poly.length];
+      const key = edgeKey(p, q);
+      counts.set(key, (counts.get(key) || 0) + 1);
+      edges.push([p, q, key]);
+    }
+  }
+  return edges.filter((e) => counts.get(e[2]) === 1);
+}
+
+function strokeEdges(ctx, edges) {
+  ctx.beginPath();
+  for (const [p, q] of edges) {
+    ctx.moveTo(p.x, p.y);
+    ctx.lineTo(q.x, q.y);
+  }
+  ctx.stroke();
+}
+
+/**
+ * surfaces = [{type: 'asphalt'|'grass'|'sand'|'gravel', polygon: [{x,y}]}]; drawn in order, filled by type.
+ * Asphalt gets a shadow and a red/white kerb only on its outer edges (not on seams between asphalt pieces).
+ */
 export function drawTrack(ctx, surfaces) {
-  for (const surf of surfaces || []) {
+  const list = surfaces || [];
+  const outer = outerAsphaltEdges(list);
+  if (outer.length) {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = theme.trackShadow;
+    ctx.lineWidth = theme.trackShadowWidth;
+    strokeEdges(ctx, outer);
+  }
+  for (const surf of list) {
     if (!surf.polygon || surf.polygon.length < 3) continue;
     // The cached background draws the grass; filling it here would hide the stripes.
     if (surf.type === 'grass') continue;
-    const asphalt = surf.type === 'asphalt';
-    ctx.lineJoin = 'round';
     pathPoints(ctx, surf.polygon, true);
-    if (asphalt) {
-      // Soft shadow under the track edge.
-      ctx.lineJoin = 'round';
-      ctx.strokeStyle = theme.trackShadow;
-      ctx.lineWidth = theme.trackShadowWidth;
-      ctx.stroke();
-    }
     ctx.fillStyle = theme.surfaces[surf.type] || theme.track;
     ctx.fill();
-    if (asphalt) {
-      // Red/white kerb: wide red line with a dashed white line on top.
-      ctx.strokeStyle = theme.kerbRed;
-      ctx.lineWidth = theme.kerbWidth;
-      ctx.stroke();
-      ctx.save();
-      ctx.setLineDash(theme.kerbDash);
-      ctx.strokeStyle = theme.kerbWhite;
-      ctx.stroke();
-      ctx.restore();
-    } else if (surf.type === 'sand' || surf.type === 'gravel') {
+    if (surf.type === 'sand' || surf.type === 'gravel') {
+      ctx.lineJoin = 'round';
       ctx.strokeStyle = theme.surfaceOutline;
       ctx.lineWidth = theme.surfaceOutlineWidth;
       ctx.stroke();
     }
+  }
+  if (outer.length) {
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'butt';
+    ctx.strokeStyle = theme.kerbRed;
+    ctx.lineWidth = theme.kerbWidth;
+    strokeEdges(ctx, outer);
+    ctx.save();
+    ctx.setLineDash(theme.kerbDash);
+    ctx.strokeStyle = theme.kerbWhite;
+    strokeEdges(ctx, outer);
+    ctx.restore();
   }
 }
 

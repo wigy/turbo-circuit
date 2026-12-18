@@ -89,3 +89,12 @@ test('bridges: plank spacing is even across short segments', () => {
   assert.ok(gaps.length > 3);
   for (const g of gaps) assert.ok(Math.abs(g - gaps[0]) < 1e-6);
 });
+
+test('track: kerb and shadow skip the edge shared by adjacent asphalt quads', () => {
+  const c = fakeCtx();
+  const q1 = [{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 10 }, { x: 0, y: 10 }];
+  const q2 = [{ x: 8, y: 0 }, { x: 16, y: 0 }, { x: 16, y: 10 }, { x: 8, y: 10 }];
+  drawTrack(c, [{ type: 'asphalt', polygon: q1 }, { type: 'asphalt', polygon: q2 }]);
+  // Fill paths: 2 x 3 lineTo. Edge strokes: 6 outer edges x 3 passes (shadow, red, white); with the seam it would be 8 x 3.
+  assert.equal(c.calls.filter((x) => x === 'lineTo').length, 2 * 3 + 6 * 3);
+});

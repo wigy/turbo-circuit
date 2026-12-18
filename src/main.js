@@ -5,6 +5,7 @@ import { bindAudio } from './audio/bindings.js';
 import { GameStateMachine, STATES } from './core/state.js';
 import { Game } from './core/game.js';
 import { Screens } from './ui/screens.js';
+import { applyDebugLink } from './ui/debug.js';
 import { createStubModules } from './modules/stubs.js';
 import { createGame } from './game.js';
 import { applyUpgrades } from '../js/upgrades.js';
@@ -82,6 +83,8 @@ modules.renderer = {
     else renderer.draw({ circuit: {}, gate: { open: false } });
   },
 };
+
+applyDebugLink(document, location.search);
 
 const game = new Game({
   machine: new GameStateMachine(),

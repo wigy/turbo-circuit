@@ -31,10 +31,12 @@ export function shopHeading(shop) {
 /** Fill the container element with the shop's panels. */
 export function renderShop(el, shop, doc = el.ownerDocument) {
   el.textContent = '';
-  const h = doc.createElement('div');
-  h.className = 'shop-heading';
+  const panelEl = doc.createElement('div');
+  panelEl.className = 'panel';
+  const h = doc.createElement('h2');
+  h.className = 'heading shop-heading';
   h.textContent = shopHeading(shop);
-  el.appendChild(h);
+  panelEl.appendChild(h);
   const row = doc.createElement('div');
   row.className = 'shop-panels';
   for (const panel of shop.panels) {
@@ -53,5 +55,6 @@ export function renderShop(el, shop, doc = el.ownerDocument) {
     }
     row.appendChild(box);
   }
-  el.appendChild(row);
+  panelEl.appendChild(row);
+  el.appendChild(panelEl);
 }

@@ -1,3 +1,29 @@
+/** Shared colours for the HUD and overlays. */
+export const palette = {
+  grass: '#2e9d57',
+  asphalt: '#3b4252',
+  red: '#ef476f',
+  white: '#ffffff',
+  black: '#111111',
+  orange: '#ffa62b',
+  green: '#2bd67b',
+  yellow: '#ffd23f',
+  blue: '#3d7bff',
+  text: '#ffffff',
+  highlight: '#f1c40f',
+  shadow: 'rgba(0,0,0,0.35)',
+  // UI palette: mirrored by the CSS custom properties on :root in style.css.
+  background: '#0b1020',
+  backgroundAlt: '#1b2440',
+  panel: 'rgba(14,20,38,0.88)',
+  accent: '#ffd23f',
+  danger: '#ff3b3b',
+  success: '#2ecc71',
+  player1: '#2f6fff',
+  player2: '#ff3b3b',
+  player3: '#2ecc71',
+};
+
 export const theme = {
   grass: '#2e9d57',
   track: '#3b4252',
@@ -27,8 +53,8 @@ export const theme = {
   wrench: '#f1c40f',
   helicopter: '#3d4650',
   rotor: '#e0e0e0',
-  hudText: '#ffffff',
-  hudHighlight: '#f1c40f',
+  hudText: palette.text,
+  hudHighlight: palette.highlight,
 
   // Scenery and decoration (see decor.js and scene.js).
   grassStripeA: '#2e9d57',
@@ -68,20 +94,4 @@ export const theme = {
   gateOpenGuideColor: '#2bd67b',
   gatePulseSpeed: 6,
   gatePulseAmount: 0.3,
-};
-
-/** Shared colours for the HUD and overlays. */
-export const palette = {
-  grass: '#2e9d57',
-  asphalt: '#3b4252',
-  red: '#ef476f',
-  white: '#ffffff',
-  black: '#111111',
-  orange: '#ffa62b',
-  green: '#2bd67b',
-  yellow: '#ffd23f',
-  blue: '#3d7bff',
-  text: '#ffffff',
-  highlight: '#f1c40f',
-  shadow: 'rgba(0,0,0,0.35)',
 };

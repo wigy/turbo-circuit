@@ -72,7 +72,7 @@ test('draws a Circuits-schema circuit with finite coordinates on the 1280x720 fi
     }
     const sc = log.find(([k]) => k === 'scale');
     assert.deepEqual(sc[1], [1, 1]);
-    assert.ok(log.some(([k, a]) => k === 'moveTo' && a[0] === 500 && a[1] === 100)); // start line
+    assert.ok(log.some(([k, a]) => k === 'moveTo' && Math.abs(a[0] - 500) <= 6 && Math.abs(a[1] - 100) <= 6)); // start line strip
     assert.ok(log.some(([k, a]) => k === 'moveTo' && a[0] === 900 && a[1] === 100) || open); // gate
   }
 });

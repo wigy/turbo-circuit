@@ -1,15 +1,20 @@
 import { computeViewport, WORLD_WIDTH, WORLD_HEIGHT } from './viewport.js';
 import { theme } from './theme.js';
 import * as scene from './scene.js';
+import * as entities from './entities.js';
+import { drawHud } from './hud.js';
 
 /**
- * frame = { circuit: {width?, height?, surfaces, walls, bridges, gate, startLine}, gate: {open} }
- * The renderer only reads the frame. draw(frame, drawEntities) calls the optional
- * drawEntities(ctx) inside the world transform, after the static scene, so cars and
- * other dynamic entities share the same viewport.
+ * frame = { circuit, gate: {open}, cars, hazards, wrenches, helicopters, race, lap, position }
+ * (see frameFromRace). The renderer only reads the frame. Cars, hazards, wrenches,
+ * helicopters and the HUD are all drawn from the frame. The optional
+ * drawEntities(ctx) callback is an extra hook for custom drawing right after the
+ * static scene; it must not draw anything the frame already contains.
  */
 export function createRenderer(canvas, deps = {}) {
   const s = deps.scene || scene;
+  const e = deps.entities || entities;
+  const hud = deps.hud || drawHud;
   const ctx = canvas.getContext('2d');
   let vp = { scale: 1, offsetX: 0, offsetY: 0 };
   let world = { w: WORLD_WIDTH, h: WORLD_HEIGHT };
@@ -48,6 +53,22 @@ export function createRenderer(canvas, deps = {}) {
     s.drawStartLine(ctx, c.startLine);
     s.drawGate(ctx, c.gate, !!(frame.gate && frame.gate.open));
     if (drawEntities) drawEntities(ctx);
+    const t = (frame.race && frame.race.elapsed) || 0;
+    for (const h of frame.hazards || []) if (h.type === 'oil') e.drawOil(ctx, h);
+    if (Array.isArray(frame.wrenches)) for (const w of frame.wrenches) e.drawWrench(ctx, w);
+    for (const h of frame.hazards || []) if (h.type === 'tornado') e.drawTornado(ctx, h, t);
+    for (const car of frame.cars || []) e.drawCar(ctx, car, t);
+    const helis = frame.helicopters || [];
+    if (helis.length) {
+      // Clip to the logical screen so helicopters never show in the letterbox bars.
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, world.w, world.h);
+      ctx.clip();
+      for (const hc of helis) e.drawHelicopter(ctx, hc, t);
+      ctx.restore();
+    }
+    if (frame.cars || frame.race) hud(ctx, frame, world);
     ctx.restore();
   }
 

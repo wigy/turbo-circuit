@@ -5,7 +5,8 @@ import { CIRCUITS, circuitForRace, distanceToWall, bridgeStatus } from './circui
 import { FIELD_WIDTH, FIELD_HEIGHT } from './circuits/schema.js';
 import { createCar, stepCars } from './vehicle/index.js';
 import { startRecovery, updateRecovery, isRecovering } from './recovery.js';
-import { drawRecovery } from './recovery-render.js';
+import { helicopterPose } from './recovery-render.js';
+import { frameFromRace } from './render/frame.js';
 import { CAR_RADIUS } from './vehicle/constants.js';
 import { createRace, updateRace, getResults } from './race/race.js';
 import { createAiField } from './ai/field.js';
@@ -14,7 +15,6 @@ import { steerTarget, stepSteering, stepThrottle } from './input/smoothing.js';
 import { ObstacleManager, createPhysicsAdapter, drawObstacles, mulberry32 } from './obstacles/index.js';
 
 const CHECKPOINT_PAD = 14;
-const COLOURS = ['#ffd400', '#ff4040', '#40a0ff', '#40e070'];
 
 export function circuitFor(raceNumber) {
   try {
@@ -133,29 +133,17 @@ export function createGame({ keys = new Set(), startRaceNumber = 1, seed = Date.
     if (game.race.finished) endRace();
   }
 
-  // Static scene (track, walls, bridges, gate) is drawn by the renderer from this frame.
+  // The renderer draws the static scene, then cars, helicopters and the HUD from this
+  // frame. Hazards are left out of it: drawEntities draws them with drawObstacles.
   function frame() {
-    return { circuit: game.circuit, gate: { open: false } };
+    return frameFromRace({
+      circuit: game.circuit, race: game.race, cars: game.cars, gateOpen: false, elapsed: game.time, helicopterPose,
+    });
   }
 
-  // Dynamic entities, drawn by the renderer after the track and inside its transform.
+  // Obstacles, drawn by the renderer after the track and before the cars.
   function drawEntities(ctx) {
     drawObstacles(ctx, game.manager.obstacles, game.time);
-    game.cars.forEach((car, i) => {
-      if (car.state !== 'running' || isRecovering(car)) return;
-      ctx.save();
-      ctx.translate(car.x, car.y);
-      ctx.rotate(car.heading);
-      ctx.fillStyle = COLOURS[i];
-      ctx.fillRect(-CAR_RADIUS, -CAR_RADIUS * 0.6, CAR_RADIUS * 2, CAR_RADIUS * 1.2);
-      ctx.restore();
-    });
-    for (const car of game.cars) drawRecovery(ctx, { ...car, color: COLOURS[game.cars.indexOf(car)] }, game.time);
-    ctx.fillStyle = '#fff';
-    ctx.font = 'bold 20px sans-serif';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'top';
-    ctx.fillText(`Race ${game.raceNumber}`, 12, 8);
   }
 
   startRace(startRaceNumber);

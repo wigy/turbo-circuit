@@ -7,6 +7,8 @@ import { Game } from './core/game.js';
 import { Screens } from './ui/screens.js';
 import { createStubModules } from './modules/stubs.js';
 import { createGame } from './game.js';
+import { applyUpgrades } from '../js/upgrades.js';
+import { DEFAULT_STATS } from './vehicle/constants.js';
 import { createRenderer } from './render/renderer.js';
 
 const canvas = document.getElementById('game');
@@ -51,6 +53,12 @@ const race = {
     humanIds = [...descriptor.humanIds];
     finish = onFinish;
     sim.startRace(descriptor.raceNumber, humanIds);
+    // Human cars get their stats scaled by the purchased upgrade levels.
+    const up = game.machine.upgrades;
+    humanIds.forEach((id, i) => {
+      const p = up && up.players[id];
+      if (p) sim.game.cars[i].stats = applyUpgrades(DEFAULT_STATS, p.levels);
+    });
   },
   update: (dt) => sim.update(dt),
 };
@@ -82,6 +90,7 @@ const game = new Game({
 
 window.addEventListener('keydown', (e) => {
   game.handleKey(e.key);
+  game.handleCode(e.code, e.repeat);
   if (['Enter', ' '].includes(e.key)) e.preventDefault();
 });
 

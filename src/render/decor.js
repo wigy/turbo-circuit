@@ -37,15 +37,24 @@ function paintLayout(ctx, w, h, layout) {
   ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = theme.grassStripeB;
   for (const s of layout.stripes) if (s.alt) ctx.fillRect(s.x, 0, s.w, h);
-  ctx.strokeStyle = theme.grassTuft;
-  ctx.lineWidth = 1;
+  // Soft round speckles instead of hard tufts.
+  ctx.fillStyle = theme.grassTuft;
   ctx.beginPath();
   for (const t of layout.tufts) {
-    ctx.moveTo(t.x - t.size, t.y);
-    ctx.lineTo(t.x, t.y - t.size);
-    ctx.lineTo(t.x + t.size, t.y);
+    ctx.moveTo(t.x + t.size * 0.5, t.y);
+    ctx.arc(t.x, t.y, t.size * 0.5, 0, Math.PI * 2);
   }
-  ctx.stroke();
+  ctx.fill();
+  // Gentle vignette for depth.
+  if (ctx.createRadialGradient) {
+    const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.45, w / 2, h / 2, Math.hypot(w, h) / 2);
+    if (g && g.addColorStop) {
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(1, theme.grassVignette);
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, w, h);
+    }
+  }
 }
 
 const cache = new Map();

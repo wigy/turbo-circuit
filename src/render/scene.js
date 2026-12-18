@@ -11,6 +11,7 @@ export function drawTrack(ctx, surfaces) {
   for (const surf of surfaces || []) {
     if (!surf.polygon || surf.polygon.length < 3) continue;
     const asphalt = surf.type === 'asphalt';
+    ctx.lineJoin = 'round';
     pathPoints(ctx, surf.polygon, true);
     if (asphalt) {
       // Soft shadow under the track edge.
@@ -44,6 +45,8 @@ export function drawWalls(ctx, walls) {
   for (const wall of walls || []) {
     if (!wall.points || wall.points.length < 2) continue;
     pathPoints(ctx, wall.points, !!wall.closed);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
     ctx.strokeStyle = theme.wallBase;
     ctx.lineWidth = theme.wallBaseWidth;
     ctx.stroke();

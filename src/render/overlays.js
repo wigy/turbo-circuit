@@ -24,7 +24,7 @@ export function createOverlays(rootEl, handlers = {}) {
   const clear = () => { while (root.firstChild) root.removeChild(root.firstChild); };
   const open = (label) => {
     clear();
-    const dlg = el(doc, 'div', 'overlay-dialog');
+    const dlg = el(doc, 'div', 'overlay-dialog panel');
     dlg.setAttribute('role', 'dialog');
     dlg.setAttribute('aria-label', label);
     root.appendChild(dlg);
@@ -42,7 +42,7 @@ export function createOverlays(rootEl, handlers = {}) {
   return {
     showUpgrade(model) {
       const dlg = open(model.title);
-      dlg.appendChild(el(doc, 'h2', 'overlay-title', model.title));
+      dlg.appendChild(el(doc, 'h2', 'overlay-title heading', model.title));
       const panels = el(doc, 'div', 'overlay-panels');
       model.players.forEach((p) => {
         const panel = el(doc, 'div', 'overlay-panel');
@@ -65,14 +65,14 @@ export function createOverlays(rootEl, handlers = {}) {
     },
     showResult(model) {
       const dlg = open(model.header);
-      dlg.appendChild(el(doc, 'h2', 'overlay-title', model.header));
+      dlg.appendChild(el(doc, 'h2', 'overlay-title heading', model.header));
       const list = el(doc, 'ol', 'overlay-rows');
       for (const r of model.rows) {
         const li = el(doc, 'li', 'overlay-row' + (r.isHuman ? ' human' : ''));
         li.appendChild(el(doc, 'span', 'overlay-name', r.name));
         li.appendChild(el(doc, 'span', 'overlay-time', fmtTime(r.finished ? r.time : null)));
         if (r.isHuman) {
-          li.appendChild(el(doc, 'span', 'overlay-status ' + (r.advances ? 'advances' : 'eliminated'), r.status));
+          li.appendChild(el(doc, 'span', 'overlay-status badge ' + (r.advances ? 'advances badge-advance' : 'eliminated badge-eliminated'), r.status));
         }
         list.appendChild(li);
       }
@@ -81,7 +81,7 @@ export function createOverlays(rootEl, handlers = {}) {
     },
     showGameOver(model) {
       const dlg = open(model.title);
-      dlg.appendChild(el(doc, 'h2', 'overlay-title', model.title));
+      dlg.appendChild(el(doc, 'h2', 'overlay-title heading', model.title));
       dlg.appendChild(el(doc, 'p', 'overlay-text', model.raceText));
       if (model.completedText) dlg.appendChild(el(doc, 'p', 'overlay-text', model.completedText));
       dlg.appendChild(button(model.restartLabel || 'Restart', () => (handlers.onRestart || noop)()));

@@ -86,7 +86,7 @@ export function frameFromRace({ circuit, race, cars = [], hazards = [], wrenches
     const rec = car.recovery;
     if (!rec || rec.phase === 'wait' || !helicopterPose) continue;
     const p = helicopterPose(car, rec.t);
-    helicopters.push({ x: p.x, y: p.y, carId: car.id, phase: rec.phase });
+    helicopters.push({ x: p.x, y: p.y, carId: car.id, phase: rec.phase, ...(p.scale !== undefined && { scale: p.scale }) });
   }
   const first = mapped.find((c) => c.isHuman);
   return {

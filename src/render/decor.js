@@ -78,7 +78,7 @@ function offscreen(w, h) {
 }
 
 /** Pixel scale of the current transform (window scale x devicePixelRatio), clamped and rounded to 0.25. */
-function pixelScale(ctx) {
+export function pixelScale(ctx) {
   const m = typeof ctx.getTransform === 'function' ? ctx.getTransform() : null;
   const s = m && m.a > 0 ? m.a : 1;
   return Math.min(4, Math.max(1, Math.ceil(s * 4) / 4));

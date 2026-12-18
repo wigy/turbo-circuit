@@ -10,25 +10,50 @@ function pathPoints(ctx, pts, close) {
 export function drawTrack(ctx, surfaces) {
   for (const surf of surfaces || []) {
     if (!surf.polygon || surf.polygon.length < 3) continue;
+    const asphalt = surf.type === 'asphalt';
     pathPoints(ctx, surf.polygon, true);
+    if (asphalt) {
+      // Soft shadow under the track edge.
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = theme.trackShadow;
+      ctx.lineWidth = theme.trackShadowWidth;
+      ctx.stroke();
+    }
     ctx.fillStyle = theme.surfaces[surf.type] || theme.track;
     ctx.fill();
-    if (surf.type === 'asphalt') {
-      ctx.strokeStyle = theme.trackEdge;
-      ctx.lineWidth = theme.trackEdgeWidth;
+    if (asphalt) {
+      // Red/white kerb: wide red line with a dashed white line on top.
+      ctx.strokeStyle = theme.kerbRed;
+      ctx.lineWidth = theme.kerbWidth;
+      ctx.stroke();
+      ctx.save();
+      ctx.setLineDash(theme.kerbDash);
+      ctx.strokeStyle = theme.kerbWhite;
+      ctx.stroke();
+      ctx.restore();
+    } else if (surf.type === 'sand' || surf.type === 'gravel') {
+      ctx.strokeStyle = theme.surfaceOutline;
+      ctx.lineWidth = theme.surfaceOutlineWidth;
       ctx.stroke();
     }
   }
 }
 
-/** walls = [{points:[{x,y}], closed?: boolean}]; one stroked path per wall. */
+/** walls = [{points:[{x,y}], closed?: boolean}]; dark base stroke plus a dashed red hazard stroke. */
 export function drawWalls(ctx, walls) {
   for (const wall of walls || []) {
     if (!wall.points || wall.points.length < 2) continue;
     pathPoints(ctx, wall.points, !!wall.closed);
-    ctx.strokeStyle = theme.wall;
-    ctx.lineWidth = theme.wallWidth;
+    ctx.strokeStyle = theme.wallBase;
+    ctx.lineWidth = theme.wallBaseWidth;
     ctx.stroke();
+    const [d1, d2] = theme.wallDash;
+    ctx.save();
+    ctx.lineWidth = theme.wallStripeWidth;
+    ctx.setLineDash([d1, d2]);
+    ctx.strokeStyle = theme.wallStripeRed;
+    ctx.stroke();
+    ctx.restore();
   }
 }
 
@@ -41,18 +66,51 @@ function offsetSide(pts, d) {
   });
 }
 
+function drawPlanks(ctx, b) {
+  const half = b.width / 2;
+  const step = theme.bridgePlankSpacing;
+  let carry = step / 2;
+  ctx.strokeStyle = theme.bridgePlank;
+  ctx.lineWidth = theme.bridgePlankWidth;
+  ctx.beginPath();
+  for (let i = 1; i < b.points.length; i++) {
+    const p = b.points[i - 1];
+    const q = b.points[i];
+    const len = Math.hypot(q.x - p.x, q.y - p.y);
+    if (!len) continue;
+    const ux = (q.x - p.x) / len;
+    const uy = (q.y - p.y) / len;
+    for (let d = carry; d <= len; d += step) {
+      const x = p.x + ux * d;
+      const y = p.y + uy * d;
+      ctx.moveTo(x - uy * half, y + ux * half);
+      ctx.lineTo(x + uy * half, y - ux * half);
+      carry = d + step - len;
+    }
+    if (carry > step) carry -= step;
+    carry = Math.max(carry, 0);
+  }
+  ctx.stroke();
+}
+
 /** bridges = [{points: [{x,y}], width}] centreline with width; deck filled once, rails on both sides. */
 export function drawBridges(ctx, bridges) {
   for (const b of bridges || []) {
     if (!b.points || b.points.length < 2) continue;
     const left = offsetSide(b.points, b.width / 2);
     const right = offsetSide(b.points, -b.width / 2);
-    pathPoints(ctx, [...left, ...right.reverse()], true);
+    const outline = [...left, ...right.reverse()];
+    const so = theme.bridgeShadowOffset;
+    pathPoints(ctx, outline.map((p) => ({ x: p.x + so, y: p.y + so })), true);
+    ctx.fillStyle = theme.bridgeShadow;
+    ctx.fill();
+    pathPoints(ctx, outline, true);
     ctx.fillStyle = theme.bridgeDeck;
     ctx.fill();
     ctx.strokeStyle = theme.bridgeDeckEdge;
     ctx.lineWidth = theme.bridgeDeckEdgeWidth;
     ctx.stroke();
+    drawPlanks(ctx, b);
     ctx.strokeStyle = theme.bridgeRail;
     ctx.lineWidth = theme.bridgeRailWidth;
     for (const side of [left, offsetSide(b.points, -b.width / 2)]) {
@@ -62,43 +120,94 @@ export function drawBridges(ctx, bridges) {
   }
 }
 
-/** line = {a: {x,y}, b: {x,y}} */
+/** line = {a: {x,y}, b: {x,y}}; checkered strip of theme.startCheckRows rows along a->b. */
 export function drawStartLine(ctx, line) {
   if (!line) return;
+  const { a, b } = line;
+  const len = Math.hypot(b.x - a.x, b.y - a.y);
+  if (!len) return;
+  const rows = theme.startCheckRows;
+  const size = theme.startLineWidth * 2 / rows;
+  const cols = Math.max(1, Math.round(len / size));
+  const ux = (b.x - a.x) / len;
+  const uy = (b.y - a.y) / len;
+  const nx = -uy;
+  const ny = ux;
+  const cw = len / cols;
+  const total = rows * size;
+  const quad = (c, r) => {
+    const s0 = c * cw;
+    const t0 = -total / 2 + r * size;
+    const pt = (s, t) => [a.x + ux * s + nx * t, a.y + uy * s + ny * t];
+    const [x1, y1] = pt(s0, t0);
+    ctx.moveTo(x1, y1);
+    for (const [s, t] of [[s0 + cw, t0], [s0 + cw, t0 + size], [s0, t0 + size]]) {
+      const [x, y] = pt(s, t);
+      ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+  };
+  // Light base strip, then dark squares on alternating cells.
+  const pt = (s, t) => ({ x: a.x + ux * s + nx * t, y: a.y + uy * s + ny * t });
+  const base = [pt(0, -total / 2), pt(len, -total / 2), pt(len, total / 2), pt(0, total / 2)];
+  pathPoints(ctx, base, true);
+  ctx.fillStyle = theme.startCheckLight;
+  ctx.fill();
+  ctx.fillStyle = theme.startCheckDark;
   ctx.beginPath();
-  ctx.moveTo(line.a.x, line.a.y);
-  ctx.lineTo(line.b.x, line.b.y);
-  ctx.strokeStyle = theme.startLine;
-  ctx.lineWidth = theme.startLineWidth;
-  ctx.stroke();
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) if ((r + c) % 2 === 0) quad(c, r);
+  }
+  ctx.fill();
 }
 
-/** gate = {a, b, shortcut}. Closed: solid wall segment. Open: dashed guide with green markers at both ends. */
-export function drawGate(ctx, gate, open) {
+/**
+ * gate = {a, b, shortcut}. Closed: orange/black striped barrier with end posts.
+ * Open: green dashed guide with a soft glow and end markers pulsing with `time` (seconds).
+ */
+export function drawGate(ctx, gate, open, time = 0) {
   if (!gate) return;
   const { a, b } = gate;
   if (!open) {
+    const [d1, d2] = theme.gateStripeDash;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);
-    ctx.strokeStyle = theme.gateClosed;
+    ctx.strokeStyle = theme.gateStripeDark;
     ctx.lineWidth = theme.gateClosedWidth;
     ctx.stroke();
+    ctx.save();
+    ctx.setLineDash([d1, d2]);
+    ctx.strokeStyle = theme.gateClosed;
+    ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = theme.gatePost;
+    for (const p of [a, b]) {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, theme.gatePostRadius, 0, Math.PI * 2);
+      ctx.fill();
+    }
     return;
   }
   ctx.save();
-  ctx.setLineDash([8, 8]);
+  ctx.setLineDash(theme.gateOpenGuideDash);
+  ctx.shadowColor = theme.gateGlow;
+  ctx.shadowBlur = theme.gateGlowBlur;
   ctx.beginPath();
   ctx.moveTo(a.x, a.y);
   ctx.lineTo(b.x, b.y);
-  ctx.strokeStyle = theme.gateOpenGuide;
+  ctx.strokeStyle = theme.gateOpenGuideColor;
   ctx.lineWidth = theme.gateOpenGuideWidth;
   ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.shadowBlur = 0;
   ctx.restore();
+  const pulse = 1 + theme.gatePulseAmount * Math.sin((time || 0) * theme.gatePulseSpeed);
+  const r = theme.gateMarkerRadius * pulse;
   ctx.fillStyle = theme.gateOpenMarker;
   for (const p of [a, b]) {
     ctx.beginPath();
-    ctx.arc(p.x, p.y, theme.gateMarkerRadius, 0, Math.PI * 2);
+    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
     ctx.fill();
   }
 }

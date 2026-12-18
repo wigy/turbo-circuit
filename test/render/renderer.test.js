@@ -19,9 +19,21 @@ test('draw clears then calls scene functions in order', () => {
   log.length = 0;
   r.draw({ circuit: {}, gate: { open: false } });
   assert.ok(log.indexOf('clearRect') >= 0);
-  const order = log.filter((x) => ['track', 'walls', 'bridges', 'start', 'gate'].includes(x));
-  assert.deepEqual(order, ['track', 'walls', 'bridges', 'start', 'gate']);
+  const order = log.filter((x) => ['fillRect', 'track', 'walls', 'bridges', 'start', 'gate'].includes(x));
+  assert.deepEqual(order, ['fillRect', 'track', 'walls', 'bridges', 'start', 'gate']);
   assert.ok(log.indexOf('clearRect') < log.indexOf('track'));
+});
+
+test('frame.time reaches drawGate (default 0)', () => {
+  const ctx = new Proxy({}, { get: () => () => {}, set: () => true });
+  const canvas = { width: 0, height: 0, getContext: () => ctx };
+  const seen = [];
+  const noop = () => {};
+  const scene = { drawTrack: noop, drawWalls: noop, drawBridges: noop, drawStartLine: noop, drawGate: (c, g, o, t) => seen.push([o, t]) };
+  const r = createRenderer(canvas, { scene, window: { innerWidth: 800, innerHeight: 600, devicePixelRatio: 1 } });
+  r.draw({ circuit: {}, gate: { open: true }, time: 2.5 });
+  r.draw({ circuit: {}, gate: { open: false } });
+  assert.deepEqual(seen, [[true, 2.5], [false, 0]]);
 });
 
 test('draws a Circuits-schema circuit with finite coordinates on the 1280x720 field', async () => {
@@ -54,7 +66,7 @@ test('draws a Circuits-schema circuit with finite coordinates on the 1280x720 fi
     r.draw({ circuit, gate: { open } });
     const names = log.map(([k]) => k);
     assert.ok(names.includes('fill'));
-    assert.ok(names.includes('arc') === open);
+    assert.ok(names.includes('arc'));
     for (const [, args] of log) for (const v of args) {
       if (typeof v === 'number') assert.ok(Number.isFinite(v));
     }

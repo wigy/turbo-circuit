@@ -92,6 +92,7 @@ export function frameFromRace({ circuit, race, cars = [], hazards = [], wrenches
   return {
     circuit,
     gate: { open: !!gateOpen },
+    time: elapsed,
     cars: mapped,
     hazards: hazards.map((h) => ({ type: h.type ?? h.kind, x: h.x, y: h.y, radius: h.radius ?? h.r })),
     wrenches: onTrack.map((w) => ({ x: w.x, y: w.y })),

@@ -55,8 +55,8 @@ export function createRenderer(canvas, deps = {}) {
     s.drawGate(ctx, c.gate, !!(frame.gate && frame.gate.open), frame.time || 0);
     if (drawEntities) drawEntities(ctx);
     const t = (frame.race && frame.race.elapsed) || 0;
-    for (const h of frame.hazards || []) if (h.type === 'oil') e.drawOil(ctx, h);
-    if (Array.isArray(frame.wrenches)) for (const w of frame.wrenches) e.drawWrench(ctx, w);
+    for (const h of frame.hazards || []) if (h.type === 'oil') e.drawOil(ctx, h, t);
+    if (Array.isArray(frame.wrenches)) for (const w of frame.wrenches) e.drawWrench(ctx, w, t);
     for (const h of frame.hazards || []) if (h.type === 'tornado') e.drawTornado(ctx, h, t);
     for (const car of frame.cars || []) e.drawCar(ctx, car, t);
     const helis = frame.helicopters || [];

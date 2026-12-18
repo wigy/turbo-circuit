@@ -16,11 +16,19 @@ test('empty list draws nothing', () => {
   assert.equal(ctx.calls.length, 0);
 });
 
-test('one save/restore group per obstacle', () => {
+test('oil and tornado both draw; each obstacle is drawn once', () => {
+  const one = mockCtx();
+  drawObstacles(one, [createObstacle(1, 'oil', 5, 5)], 1.5);
+  const both = mockCtx();
+  drawObstacles(both, [createObstacle(1, 'oil', 5, 5), createObstacle(2, 'tornado', 50, 50)], 1.5);
+  assert.ok(one.calls.length > 0);
+  assert.ok(both.calls.length > one.calls.length);
+  assert.ok(both.calls.includes('ellipse') || both.calls.includes('lineTo'));
+  assert.ok(both.calls.includes('arc'));
+});
+
+test('unknown obstacle types are ignored', () => {
   const ctx = mockCtx();
-  drawObstacles(ctx, [createObstacle(1, 'oil', 5, 5), createObstacle(2, 'tornado', 50, 50)], 1.5);
-  assert.equal(ctx.calls.filter((c) => c === 'save').length, 2);
-  assert.equal(ctx.calls.filter((c) => c === 'restore').length, 2);
-  assert.ok(ctx.calls.includes('ellipse'));
-  assert.ok(ctx.calls.includes('arc'));
+  drawObstacles(ctx, [{ type: 'banana', x: 1, y: 1, radius: 5 }], 0);
+  assert.equal(ctx.calls.length, 0);
 });

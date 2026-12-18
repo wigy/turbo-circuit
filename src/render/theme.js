@@ -118,4 +118,22 @@ export const theme = {
   gatePostHighlight: '#cfd4da',
   gatePostShade: '#2a2d33',
   gateLampCore: '#eafff2',
+
+  // Photoreal objects (see carSprite.js and entities.js).
+  carGlass: '#10161f',
+  carGlassShine: 'rgba(255,255,255,0.45)',
+  carTyre: '#101114',
+  carClearCoat: 'rgba(255,255,255,0.55)',
+  carHeadlight: 'rgba(255,248,200,0.85)',
+  carTailLight: '#ff2a2a',
+  carCharred: '#1b1a19',
+  objectShadow: 'rgba(0,0,0,0.38)',
+  smoke: 'rgba(210,210,215,0.35)',
+  chrome: ['#ffffff', '#c9d1d9', '#7d8793', '#e8edf2'],
+  chromeEdge: '#59616b',
+  fire: ['rgba(255,255,230,1)', 'rgba(255,220,80,0.95)', 'rgba(255,120,0,0.8)', 'rgba(60,40,30,0.55)'],
+  ember: '#ffb347',
+  dust: ['rgba(150,125,95,0.35)', 'rgba(110,92,72,0.45)'],
+  heliBody: ['#8f9aa6', '#4b5560', '#2c333b'],
+  heliGlass: 'rgba(120,190,230,0.75)',
 };

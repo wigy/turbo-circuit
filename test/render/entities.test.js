@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { drawCar, drawHazard, drawWrench, drawHelicopter } from '../../src/render/entities.js';
+import { drawCar, drawHazard, drawWrench, drawHelicopter, oilOutline } from '../../src/render/entities.js';
 
 const fake = () => {
   const log = [];
@@ -27,7 +27,7 @@ test('hazard branches differ for oil and tornado', () => {
   const a = fake(); const b = fake();
   drawHazard(a.ctx, { type: 'oil', x: 1, y: 2, radius: 20 }, 1);
   drawHazard(b.ctx, { type: 'tornado', x: 1, y: 2, radius: 20 }, 1);
-  assert.ok(a.log.some(([k]) => k === 'ellipse'));
+  assert.ok(a.log.some(([k]) => k === 'ellipse' || k === 'lineTo'));
   assert.ok(b.log.some(([k]) => k === 'lineTo'));
   assert.notDeepEqual(a.log.map(([k]) => k), b.log.map(([k]) => k));
 });
@@ -57,4 +57,25 @@ test('falling car shrinks and fades as elapsed passes fallStart; hidden car is s
   const { ctx, log } = fake();
   drawCar(ctx, { ...car, hidden: true }, 2);
   assert.equal(log.length, 0);
+});
+
+test('falling car sets globalAlpha below 1', () => {
+  const alphas = [];
+  const ctx = new Proxy({}, { get: () => () => {}, set: (t, k, v) => { if (k === 'globalAlpha') alphas.push(v); return true; } });
+  drawCar(ctx, { x: 1, y: 2, angle: 0, color: '#f00', state: 'falling', fallStart: 0 }, 0.5);
+  assert.ok(alphas.some((a) => a < 1));
+});
+
+test('oil outline is deterministic per puddle and differs between puddles', () => {
+  const a = oilOutline({ x: 10, y: 20, radius: 30 });
+  assert.deepEqual(a, oilOutline({ x: 10, y: 20, radius: 30 }));
+  assert.notDeepEqual(a, oilOutline({ x: 90, y: 40, radius: 30 }));
+  for (const [x, y] of a) assert.ok(Math.hypot(x, y) <= 30 + 1e-9);
+});
+
+test('wrench and helicopter draw without error and helicopter honours scale', () => {
+  const { ctx, log } = fake();
+  drawWrench(ctx, { x: 3, y: 4 }, 1);
+  drawHelicopter(ctx, { x: 5, y: 6, scale: 1.1 }, 1);
+  assert.ok(log.length > 0);
 });

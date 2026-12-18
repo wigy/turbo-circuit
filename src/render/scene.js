@@ -1,4 +1,5 @@
 import { theme } from './theme.js';
+import { getPattern } from './textures.js';
 
 function pathPoints(ctx, pts, close) {
   ctx.beginPath();
@@ -105,9 +106,16 @@ export function drawTrack(ctx, surfaces) {
   if (outer.length) {
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
+    // Soft drop shadow towards the bottom-right (light from the top-left): a wide stroke, offset.
+    ctx.save();
+    ctx.translate(theme.shadowOffset, theme.shadowOffset);
     ctx.strokeStyle = theme.trackShadow;
     ctx.lineWidth = theme.trackShadowWidth;
+    ctx.shadowColor = theme.trackShadow;
+    ctx.shadowBlur = theme.shadowBlur;
     strokeEdges(ctx, outer);
+    ctx.shadowBlur = 0;
+    ctx.restore();
   }
   let layered = false; // true once a non-grass surface was drawn
   for (const surf of list) {
@@ -116,7 +124,7 @@ export function drawTrack(ctx, surfaces) {
     if (surf.type === 'grass' && !layered) continue;
     if (surf.type !== 'grass') layered = true;
     pathPoints(ctx, surf.polygon, true);
-    ctx.fillStyle = theme.surfaces[surf.type] || theme.track;
+    ctx.fillStyle = theme.surfaces[surf.type] ? getPattern(ctx, surf.type) : theme.track;
     ctx.fill();
     if (surf.type === 'sand' || surf.type === 'gravel') {
       ctx.lineJoin = 'round';
@@ -138,28 +146,58 @@ export function drawTrack(ctx, surfaces) {
     ctx.clip();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'butt';
+    const kerbW = 2 * (theme.kerbWidth + theme.wallBaseWidth / 2);
+    // Inner shade on the asphalt beside the kerb so it reads as raised.
+    ctx.strokeStyle = theme.kerbShade;
+    ctx.lineWidth = kerbW + 6;
+    strokeEdges(ctx, outer);
     ctx.strokeStyle = theme.kerbRed;
-    ctx.lineWidth = 2 * (theme.kerbWidth + theme.wallBaseWidth / 2);
+    ctx.lineWidth = kerbW;
     strokeEdges(ctx, outer);
     ctx.setLineDash(theme.kerbDash);
     ctx.strokeStyle = theme.kerbWhite;
+    strokeEdges(ctx, outer);
+    // Subtle lit edge on the top-left side.
+    ctx.setLineDash([]);
+    ctx.translate(-0.8, -0.8);
+    ctx.strokeStyle = theme.kerbHighlight;
     strokeEdges(ctx, outer);
     ctx.restore();
   }
 }
 
-/** walls = [{points:[{x,y}], closed?: boolean}]; dark base stroke and a dashed red stroke on top (red/black hazard stripes; the white of the kerb sits beside them). */
+/**
+ * walls = [{points:[{x,y}], closed?: boolean}]; concrete barrier: ground shadow (bottom-right), concrete body,
+ * thin lit top edge, and the red hazard dashes as paint on the concrete.
+ */
 export function drawWalls(ctx, walls) {
   for (const wall of walls || []) {
     if (!wall.points || wall.points.length < 2) continue;
-    pathPoints(ctx, wall.points, !!wall.closed);
+    const closed = !!wall.closed;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
-    ctx.strokeStyle = theme.wallBase;
+    ctx.save();
+    ctx.translate(theme.shadowOffset, theme.shadowOffset);
+    pathPoints(ctx, wall.points, closed);
+    ctx.strokeStyle = theme.wallShadow;
+    ctx.lineWidth = theme.wallBaseWidth + 2;
+    ctx.stroke();
+    ctx.restore();
+    pathPoints(ctx, wall.points, closed);
+    ctx.strokeStyle = getPattern(ctx, 'concrete');
     ctx.lineWidth = theme.wallBaseWidth;
     ctx.stroke();
+    ctx.save();
+    ctx.translate(-1, -1);
+    pathPoints(ctx, wall.points, closed);
+    ctx.strokeStyle = theme.wallHighlight;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+    ctx.restore();
     const [d1, d2] = theme.wallDash;
     ctx.save();
+    pathPoints(ctx, wall.points, closed);
+    ctx.globalAlpha = theme.wallPaintAlpha;
     ctx.lineWidth = theme.wallStripeWidth;
     ctx.setLineDash([d1, d2]);
     ctx.strokeStyle = theme.wallStripeRed;
@@ -227,19 +265,33 @@ export function drawBridges(ctx, bridges) {
     const { left, right, outline, shadow } = bridgeGeometry(b);
     pathPoints(ctx, shadow, true);
     ctx.fillStyle = theme.bridgeShadow;
+    ctx.save();
+    ctx.shadowColor = theme.bridgeShadow;
+    ctx.shadowBlur = theme.shadowBlur;
     ctx.fill();
+    ctx.restore();
     pathPoints(ctx, outline, true);
-    ctx.fillStyle = theme.bridgeDeck;
+    ctx.fillStyle = getPattern(ctx, 'wood');
     ctx.fill();
     ctx.strokeStyle = theme.bridgeDeckEdge;
     ctx.lineWidth = theme.bridgeDeckEdgeWidth;
     ctx.stroke();
     drawPlanks(ctx, b);
-    ctx.strokeStyle = theme.bridgeRail;
-    ctx.lineWidth = theme.bridgeRailWidth;
     for (const side of [left, right]) {
-      pathPoints(ctx, side, false);
-      ctx.stroke();
+      // Steel rail with a shadow line (bottom-right) and a highlight line (top-left).
+      for (const [dx, color, width, steel] of [
+        [1.4, theme.bridgeRailShadow, theme.bridgeRailWidth, false],
+        [0, null, theme.bridgeRailWidth, true],
+        [-0.7, theme.bridgeRailHighlight, 1, false],
+      ]) {
+        ctx.save();
+        ctx.translate(dx, dx);
+        pathPoints(ctx, side, false);
+        ctx.strokeStyle = steel ? getPattern(ctx, 'steel') : color;
+        ctx.lineWidth = width;
+        ctx.stroke();
+        ctx.restore();
+      }
     }
   }
 }
@@ -274,6 +326,8 @@ export function drawStartLine(ctx, line) {
   // Light base strip, then dark squares on alternating cells.
   const pt = (s, t) => ({ x: a.x + ux * s + nx * t, y: a.y + uy * s + ny * t });
   const base = [pt(0, -total / 2), pt(len, -total / 2), pt(len, total / 2), pt(0, total / 2)];
+  ctx.save();
+  ctx.globalAlpha = theme.startLineAlpha; // paint over asphalt: a little of the road shows through
   pathPoints(ctx, base, true);
   ctx.fillStyle = theme.startCheckLight;
   ctx.fill();
@@ -283,11 +337,30 @@ export function drawStartLine(ctx, line) {
     for (let c = 0; c < cols; c++) if ((r + c) % 2 === 0) quad(c, r);
   }
   ctx.fill();
+  // Faint asphalt grain over the paint.
+  ctx.globalAlpha = theme.startLineGrain;
+  pathPoints(ctx, base, true);
+  ctx.fillStyle = getPattern(ctx, 'asphalt');
+  ctx.fill();
+  ctx.restore();
+}
+
+function sphere(ctx, p, r, light, mid, dark) {
+  ctx.beginPath();
+  ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+  const g = ctx.createRadialGradient ? ctx.createRadialGradient(p.x - r * 0.35, p.y - r * 0.35, r * 0.1, p.x, p.y, r) : null;
+  if (g && g.addColorStop) {
+    g.addColorStop(0, light);
+    g.addColorStop(0.55, mid);
+    g.addColorStop(1, dark);
+    ctx.fillStyle = g;
+  } else ctx.fillStyle = mid;
+  ctx.fill();
 }
 
 /**
- * gate = {a, b, shortcut}. Closed: orange/black striped barrier with end posts.
- * Open: green dashed guide with a soft glow and end markers pulsing with `time` (seconds).
+ * gate = {a, b, shortcut}. Closed: striped steel barrier with a bevelled highlight and metal-sphere posts.
+ * Open: green dashed guide with a soft glow and lit lamps at the ends, pulsing with `time` (seconds).
  */
 export function drawGate(ctx, gate, open, time = 0) {
   if (!gate) return;
@@ -304,13 +377,17 @@ export function drawGate(ctx, gate, open, time = 0) {
     ctx.setLineDash([d1, d2]);
     ctx.strokeStyle = theme.gateClosed;
     ctx.stroke();
+    // Bevel: thin highlight along the lit (top-left) edge.
+    ctx.setLineDash([]);
+    ctx.translate(-theme.gateClosedWidth * 0.3, -theme.gateClosedWidth * 0.3);
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.strokeStyle = theme.gateHighlight;
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
     ctx.restore();
-    ctx.fillStyle = theme.gatePost;
-    for (const p of [a, b]) {
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, theme.gatePostRadius, 0, Math.PI * 2);
-      ctx.fill();
-    }
+    for (const p of [a, b]) sphere(ctx, p, theme.gatePostRadius, theme.gatePostHighlight, theme.gatePost, theme.gatePostShade);
     return;
   }
   ctx.save();
@@ -328,10 +405,5 @@ export function drawGate(ctx, gate, open, time = 0) {
   ctx.restore();
   const pulse = 1 + theme.gatePulseAmount * Math.sin((time || 0) * theme.gatePulseSpeed);
   const r = theme.gateMarkerRadius * pulse;
-  ctx.fillStyle = theme.gateOpenMarker;
-  for (const p of [a, b]) {
-    ctx.beginPath();
-    ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  for (const p of [a, b]) sphere(ctx, p, r, theme.gateLampCore, theme.gateOpenMarker, theme.gateGlow);
 }

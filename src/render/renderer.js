@@ -45,11 +45,13 @@ export function createRenderer(canvas, deps = {}) {
     ctx.save();
     ctx.translate(vp.offsetX, vp.offsetY);
     ctx.scale(vp.scale, vp.scale);
-    drawBackground(ctx, world.w, world.h, layoutFor(c.id, world.w, world.h));
-    s.drawTrack(ctx, c.surfaces);
-    s.drawWalls(ctx, c.walls);
-    s.drawBridges(ctx, c.bridges);
-    s.drawStartLine(ctx, c.startLine);
+    // The static scene is composed once into the cached per-circuit, per-scale layer.
+    drawBackground(ctx, world.w, world.h, layoutFor(c.id, world.w, world.h), (lctx) => {
+      s.drawTrack(lctx, c.surfaces);
+      s.drawWalls(lctx, c.walls);
+      s.drawBridges(lctx, c.bridges);
+      s.drawStartLine(lctx, c.startLine);
+    });
     s.drawGate(ctx, c.gate, !!(frame.gate && frame.gate.open), frame.time || 0);
     if (drawEntities) drawEntities(ctx);
     const t = (frame.race && frame.race.elapsed) || 0;

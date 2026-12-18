@@ -1,4 +1,5 @@
 import { theme } from './theme.js';
+import { getPattern } from './textures.js';
 
 /** Small deterministic PRNG (mulberry32). seed: number or string. Returns () => [0,1). */
 export function makeRng(seed) {
@@ -33,10 +34,13 @@ export function grassLayout(rng, w, h) {
 }
 
 function paintLayout(ctx, w, h, layout) {
-  ctx.fillStyle = theme.grassStripeA;
+  // Textured grass (flat colour when no canvas), then alternating light and dark mowing stripes.
+  ctx.fillStyle = getPattern(ctx, 'grass');
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = theme.grassStripeB;
-  for (const s of layout.stripes) if (s.alt) ctx.fillRect(s.x, 0, s.w, h);
+  for (const s of layout.stripes) {
+    ctx.fillStyle = s.alt ? theme.grassStripeDark : theme.grassStripeLight;
+    ctx.fillRect(s.x, 0, s.w, h);
+  }
   // Soft round speckles instead of hard tufts.
   ctx.fillStyle = theme.grassTuft;
   ctx.beginPath();
@@ -50,6 +54,7 @@ function paintLayout(ctx, w, h, layout) {
     const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.45, w / 2, h / 2, Math.hypot(w, h) / 2);
     if (g && g.addColorStop) {
       g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(0.6, 'rgba(0,0,0,0.04)');
       g.addColorStop(1, theme.grassVignette);
       ctx.fillStyle = g;
       ctx.fillRect(0, 0, w, h);
@@ -79,11 +84,16 @@ function pixelScale(ctx) {
   return Math.min(4, Math.max(1, Math.ceil(s * 4) / 4));
 }
 
-/** Draws the grass background. layout.key (circuit id) names the cached offscreen layer, made at the pixel scale. */
-export function drawBackground(ctx, w, h, layout) {
+/**
+ * Draws the grass background. layout.key (circuit id) names the cached offscreen layer, made at the pixel scale.
+ * paintStatic(ctx) optionally paints the static scene (track, walls, bridges, start line) into the same cached
+ * layer, so a frame costs one drawImage; without canvas support it is called on ctx directly.
+ */
+export function drawBackground(ctx, w, h, layout, paintStatic) {
   if (!layout) {
     ctx.fillStyle = theme.grass;
     ctx.fillRect(0, 0, w, h);
+    if (paintStatic) paintStatic(ctx);
     return;
   }
   const scale = pixelScale(ctx);
@@ -95,6 +105,7 @@ export function drawBackground(ctx, w, h, layout) {
       const lctx = layer.getContext('2d');
       lctx.scale(scale, scale);
       paintLayout(lctx, w, h, layout);
+      if (paintStatic) paintStatic(lctx);
     }
     entry = { layer, scale };
     cache.set(key, entry);
@@ -103,6 +114,7 @@ export function drawBackground(ctx, w, h, layout) {
   else {
     ctx.fillStyle = theme.grass;
     ctx.fillRect(0, 0, w, h);
+    if (paintStatic) paintStatic(ctx);
   }
 }
 

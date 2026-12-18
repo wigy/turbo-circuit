@@ -47,6 +47,7 @@ export const theme = {
   surfaceOutlineWidth: 2,
   wallBase: '#1f2430',
   wallBaseWidth: 9,
+  wallStripeWhite: '#ffffff',
   wallStripeRed: '#ff5d73',
   wallStripeWidth: 5,
   wallDash: [10, 12],

@@ -10,6 +10,8 @@ function pathPoints(ctx, pts, close) {
 export function drawTrack(ctx, surfaces) {
   for (const surf of surfaces || []) {
     if (!surf.polygon || surf.polygon.length < 3) continue;
+    // The cached background draws the grass; filling it here would hide the stripes.
+    if (surf.type === 'grass') continue;
     const asphalt = surf.type === 'asphalt';
     ctx.lineJoin = 'round';
     pathPoints(ctx, surf.polygon, true);
@@ -40,7 +42,7 @@ export function drawTrack(ctx, surfaces) {
   }
 }
 
-/** walls = [{points:[{x,y}], closed?: boolean}]; dark base stroke plus a dashed red hazard stroke. */
+/** walls = [{points:[{x,y}], closed?: boolean}]; dark base stroke, a white stroke and a dashed red stroke on top (red/white hazard stripes). */
 export function drawWalls(ctx, walls) {
   for (const wall of walls || []) {
     if (!wall.points || wall.points.length < 2) continue;
@@ -53,6 +55,8 @@ export function drawWalls(ctx, walls) {
     const [d1, d2] = theme.wallDash;
     ctx.save();
     ctx.lineWidth = theme.wallStripeWidth;
+    ctx.strokeStyle = theme.wallStripeWhite;
+    ctx.stroke();
     ctx.setLineDash([d1, d2]);
     ctx.strokeStyle = theme.wallStripeRed;
     ctx.stroke();
@@ -72,7 +76,8 @@ function offsetSide(pts, d) {
 function drawPlanks(ctx, b) {
   const half = b.width / 2;
   const step = theme.bridgePlankSpacing;
-  let carry = step / 2;
+  let next = step / 2; // distance along the whole centreline of the next plank
+  let start = 0; // distance along the centreline at the current segment start
   ctx.strokeStyle = theme.bridgePlank;
   ctx.lineWidth = theme.bridgePlankWidth;
   ctx.beginPath();
@@ -83,15 +88,15 @@ function drawPlanks(ctx, b) {
     if (!len) continue;
     const ux = (q.x - p.x) / len;
     const uy = (q.y - p.y) / len;
-    for (let d = carry; d <= len; d += step) {
+    while (next - start <= len) {
+      const d = next - start;
       const x = p.x + ux * d;
       const y = p.y + uy * d;
       ctx.moveTo(x - uy * half, y + ux * half);
       ctx.lineTo(x + uy * half, y - ux * half);
-      carry = d + step - len;
+      next += step;
     }
-    if (carry > step) carry -= step;
-    carry = Math.max(carry, 0);
+    start += len;
   }
   ctx.stroke();
 }

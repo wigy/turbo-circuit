@@ -25,11 +25,11 @@ test('gate draws differently open and closed', () => {
   assert.ok(!b.props.some(([k]) => k === 'shadowBlur'));
   assert.ok(b.calls.includes('lineTo'));
 });
-test('walls: two strokes per wall (base + dashed)', () => {
+test('walls: three strokes per wall (dark base, white, dashed red)', () => {
   const c = fakeCtx();
   const w = { points: [{ x: 0, y: 0 }, { x: 5, y: 5 }] };
   drawWalls(c, [w, w, w]);
-  assert.equal(c.calls.filter((x) => x === 'stroke').length, 6);
+  assert.equal(c.calls.filter((x) => x === 'stroke').length, 9);
   assert.equal(c.calls.filter((x) => x === 'setLineDash').length, 3);
 });
 test('bridges: shadow and deck per bridge', () => {
@@ -73,4 +73,19 @@ test('gate pulse depends on time; dash and shadow are restored', () => {
   assert.equal(n('save'), n('restore'));
   assert.ok(c.props.some(([k, v]) => k === 'shadowBlur' && v > 0));
   assert.equal(c.props.filter(([k]) => k === 'shadowBlur').pop()[1], 0);
+});
+
+test('track: grass surfaces are not filled over the background', () => {
+  const c = fakeCtx();
+  drawTrack(c, [{ type: 'grass', polygon: sq }]);
+  assert.ok(!c.calls.includes('fill'));
+});
+test('bridges: plank spacing is even across short segments', () => {
+  const c = fakeCtx();
+  const pts = Array.from({ length: 41 }, (_, i) => ({ x: i * 3, y: 0 }));
+  drawBridges(c, [{ points: pts, width: 10 }]);
+  const xs = c.full.filter(([k]) => k === 'moveTo').map(([, a]) => a[0]);
+  const gaps = xs.slice(1).map((x, i) => x - xs[i]);
+  assert.ok(gaps.length > 3);
+  for (const g of gaps) assert.ok(Math.abs(g - gaps[0]) < 1e-6);
 });

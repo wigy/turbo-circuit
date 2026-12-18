@@ -126,12 +126,21 @@ export function drawTrack(ctx, surfaces) {
     }
   }
   if (outer.length) {
+    // Walls sit exactly on the outer edges and cover wallBaseWidth/2 of the asphalt, so the kerb is drawn
+    // inside the asphalt: clip to the asphalt and stroke at twice the width, which keeps the inner half.
+    ctx.save();
+    ctx.beginPath();
+    for (const surf of list) {
+      if (surf.type !== 'asphalt' || !surf.polygon || surf.polygon.length < 3) continue;
+      surf.polygon.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+      ctx.closePath();
+    }
+    ctx.clip();
     ctx.lineJoin = 'round';
     ctx.lineCap = 'butt';
     ctx.strokeStyle = theme.kerbRed;
-    ctx.lineWidth = theme.kerbWidth;
+    ctx.lineWidth = 2 * (theme.kerbWidth + theme.wallBaseWidth / 2);
     strokeEdges(ctx, outer);
-    ctx.save();
     ctx.setLineDash(theme.kerbDash);
     ctx.strokeStyle = theme.kerbWhite;
     strokeEdges(ctx, outer);
@@ -139,7 +148,7 @@ export function drawTrack(ctx, surfaces) {
   }
 }
 
-/** walls = [{points:[{x,y}], closed?: boolean}]; dark base stroke and a dashed red stroke on top (hazard stripes). */
+/** walls = [{points:[{x,y}], closed?: boolean}]; dark base stroke and a dashed red stroke on top (red/black hazard stripes; the white of the kerb sits beside them). */
 export function drawWalls(ctx, walls) {
   for (const wall of walls || []) {
     if (!wall.points || wall.points.length < 2) continue;

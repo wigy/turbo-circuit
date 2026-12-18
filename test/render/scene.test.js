@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { theme } from '../../src/render/theme.js';
 import { drawGate, drawWalls, drawBridges, drawTrack, drawStartLine } from '../../src/render/scene.js';
 
 function fakeCtx() {
@@ -57,7 +58,20 @@ test('start line fills alternating squares', () => {
   const c = fakeCtx();
   drawStartLine(c, { a: { x: 0, y: 0 }, b: { x: 0, y: 60 } });
   assert.equal(c.calls.filter((x) => x === 'fill').length, 2);
-  assert.ok(c.calls.filter((x) => x === 'moveTo').length >= 1 + 6);
+  // Dark squares: after the base quad, one quad per cell with (row + col) even; 2 rows x cols cells, half dark.
+  const moves = c.full.filter(([k]) => k === 'moveTo').slice(1).map(([, a]) => a);
+  const rows = theme.startCheckRows;
+  const cols = Math.round(60 / (theme.startLineWidth * 2 / rows));
+  assert.equal(moves.length, Math.ceil(rows * cols / 2));
+  // Starting corners alternate: the first cell of row 1 is offset by one column from row 0.
+  const dark = [];
+  for (let r = 0; r < rows; r++) for (let col = 0; col < cols; col++) if ((r + col) % 2 === 0) dark.push([r, col]);
+  const cw = 60 / cols; const size = theme.startLineWidth * 2 / rows;
+  moves.forEach(([x, y], i) => {
+    const [r, col] = dark[i];
+    assert.ok(Math.abs(y - col * cw) < 1e-6);
+    assert.ok(Math.abs(Math.abs(x) - Math.abs(-rows * size / 2 + r * size)) < 1e-6);
+  });
   assert.doesNotThrow(() => drawStartLine(c, null));
 });
 test('gate pulse depends on time; dash and shadow are restored', () => {
@@ -96,7 +110,7 @@ test('track: kerb and shadow skip the edge shared by adjacent asphalt quads', ()
   const q2 = [{ x: 8, y: 0 }, { x: 16, y: 0 }, { x: 16, y: 10 }, { x: 8, y: 10 }];
   drawTrack(c, [{ type: 'asphalt', polygon: q1 }, { type: 'asphalt', polygon: q2 }]);
   // Fill paths: 2 x 3 lineTo. Edge strokes: 6 outer edges x 3 passes (shadow, red, white); with the seam it would be 8 x 3.
-  assert.equal(c.calls.filter((x) => x === 'lineTo').length, 2 * 3 + 6 * 3);
+  assert.equal(c.calls.filter((x) => x === 'lineTo').length, 2 * 3 + 2 * 3 + 6 * 3); // + clip path
 });
 
 test('track: kerb skips corridor edges that lie inside the road', () => {
@@ -123,4 +137,17 @@ test('track: outer edges are cached per surfaces array', () => {
   drawTrack(b, surfaces);
   const lines = (c) => c.full.filter(([k]) => k === 'lineTo').map(([, a]) => a.join(','));
   assert.deepEqual(lines(a).slice(0, 3), lines(b).slice(0, 3));
+});
+
+test('track: kerb is clipped inside the asphalt and wider than the wall base so it shows beside walls', async () => {
+  const { CIRCUITS } = await import('../../src/circuits/index.js');
+  const c1 = CIRCUITS[0];
+  const c = fakeCtx();
+  drawTrack(c, c1.surfaces);
+  assert.ok(c.calls.includes('clip'));
+  const widths = c.props.filter(([k]) => k === 'lineWidth').map(([, v]) => v);
+  const kerbW = 2 * (theme.kerbWidth + theme.wallBaseWidth / 2);
+  assert.ok(widths.includes(kerbW));
+  // Visible kerb band (inner half) exceeds the part hidden under the wall base.
+  assert.ok(kerbW / 2 - theme.wallBaseWidth / 2 > 0);
 });

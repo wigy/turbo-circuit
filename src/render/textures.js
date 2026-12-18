@@ -113,7 +113,6 @@ const KINDS = {
       const plank = Math.floor((y / s) * 8);
       const shade = ((plank * 37) % 11) * 2 - 10;
       let v = (f.grain[i] - 0.5) * 50 + (f.soft[i] - 0.5) * 14 + shade;
-      if (Math.floor(y / (s / 8)) !== Math.floor((y - 1) / (s / 8)) && y > 0) v -= 40; // plank gap
       return [b[0] + v, b[1] + v * 0.8, b[2] + v * 0.55];
     },
   },

@@ -111,7 +111,10 @@ export function drawTrack(ctx, surfaces) {
     ctx.translate(theme.shadowOffset, theme.shadowOffset);
     ctx.strokeStyle = theme.trackShadow;
     ctx.lineWidth = theme.trackShadowWidth;
+    ctx.shadowColor = theme.trackShadow;
+    ctx.shadowBlur = theme.shadowBlur;
     strokeEdges(ctx, outer);
+    ctx.shadowBlur = 0;
     ctx.restore();
   }
   let layered = false; // true once a non-grass surface was drawn
@@ -262,7 +265,11 @@ export function drawBridges(ctx, bridges) {
     const { left, right, outline, shadow } = bridgeGeometry(b);
     pathPoints(ctx, shadow, true);
     ctx.fillStyle = theme.bridgeShadow;
+    ctx.save();
+    ctx.shadowColor = theme.bridgeShadow;
+    ctx.shadowBlur = theme.shadowBlur;
     ctx.fill();
+    ctx.restore();
     pathPoints(ctx, outline, true);
     ctx.fillStyle = getPattern(ctx, 'wood');
     ctx.fill();

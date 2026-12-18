@@ -84,11 +84,16 @@ function pixelScale(ctx) {
   return Math.min(4, Math.max(1, Math.ceil(s * 4) / 4));
 }
 
-/** Draws the grass background. layout.key (circuit id) names the cached offscreen layer, made at the pixel scale. */
-export function drawBackground(ctx, w, h, layout) {
+/**
+ * Draws the grass background. layout.key (circuit id) names the cached offscreen layer, made at the pixel scale.
+ * paintStatic(ctx) optionally paints the static scene (track, walls, bridges, start line) into the same cached
+ * layer, so a frame costs one drawImage; without canvas support it is called on ctx directly.
+ */
+export function drawBackground(ctx, w, h, layout, paintStatic) {
   if (!layout) {
     ctx.fillStyle = theme.grass;
     ctx.fillRect(0, 0, w, h);
+    if (paintStatic) paintStatic(ctx);
     return;
   }
   const scale = pixelScale(ctx);
@@ -100,6 +105,7 @@ export function drawBackground(ctx, w, h, layout) {
       const lctx = layer.getContext('2d');
       lctx.scale(scale, scale);
       paintLayout(lctx, w, h, layout);
+      if (paintStatic) paintStatic(lctx);
     }
     entry = { layer, scale };
     cache.set(key, entry);
@@ -108,6 +114,7 @@ export function drawBackground(ctx, w, h, layout) {
   else {
     ctx.fillStyle = theme.grass;
     ctx.fillRect(0, 0, w, h);
+    if (paintStatic) paintStatic(ctx);
   }
 }
 

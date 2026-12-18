@@ -101,7 +101,6 @@ export const theme = {
   // Flat colours used when no canvas is available.
   textureFlat: { grass: '#2e9d57', asphalt: '#3b4252', sand: '#f0d9a0', gravel: '#9aa5b1', concrete: '#9a9da3', wood: '#b88a52', steel: '#aab2bd' },
   // Light comes from the top-left; shadows fall to the bottom-right.
-  lightDirection: { x: -0.7, y: -0.7 },
   shadowOffset: 4,
   shadowBlur: 6,
   grassStripeLight: 'rgba(255,255,200,0.07)',

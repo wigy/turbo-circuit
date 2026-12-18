@@ -9,11 +9,10 @@ function inZone(zones, x, y) {
     && Array.isArray(z.polygon) && z.polygon.length >= 3 && pointInPolygon(x, y, z.polygon));
 }
 
-// The centre and four points on the tornado's radius must lie in an allowed zone,
-// so the body does not poke through the zone edge.
-function allowed(zones, x, y, r = 0) {
-  return inZone(zones, x, y) && (r <= 0
-    || (inZone(zones, x + r, y) && inZone(zones, x - r, y) && inZone(zones, x, y + r) && inZone(zones, x, y - r)));
+// Only the centre must lie in an allowed zone (zones are drivable track, and
+// circuit bands are narrow, so requiring the whole body inside would freeze tornadoes).
+function allowed(zones, x, y) {
+  return inZone(zones, x, y);
 }
 
 function newHeading(o, rng) {
@@ -30,17 +29,16 @@ export function updateTornado(obstacle, dt, zones, rng) {
   obstacle.headingTimer -= dt;
   if (obstacle.headingTimer <= 0) newHeading(obstacle, rng);
 
-  const r = obstacle.radius ?? 0;
   const nx = obstacle.x + obstacle.vx * dt;
   const ny = obstacle.y + obstacle.vy * dt;
-  if (allowed(zones, nx, ny, r)) {
+  if (allowed(zones, nx, ny)) {
     obstacle.x = nx;
     obstacle.y = ny;
     return obstacle;
   }
   // Reflect per axis where possible, and stay in place this step.
-  const xOk = allowed(zones, nx, obstacle.y, r);
-  const yOk = allowed(zones, obstacle.x, ny, r);
+  const xOk = allowed(zones, nx, obstacle.y);
+  const yOk = allowed(zones, obstacle.x, ny);
   if (xOk && !yOk) obstacle.vy = -obstacle.vy;
   else if (yOk && !xOk) obstacle.vx = -obstacle.vx;
   else {

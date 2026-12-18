@@ -74,3 +74,22 @@ test('update returns the events reported by physics for new losses', () => {
   assert.deepEqual(events, [{ type: 'controlLost', carId: 'a', kind: 'oil' }]);
   assert.deepEqual(m.update(1 / 60, [car('a', 100, 100)], physics), []);
 });
+
+test('tornadoes move and stay in zones on real circuits at race 85', async () => {
+  const { CIRCUITS, SUPER_SPEEDWAY } = await import('../../src/circuits/index.js');
+  const { pointInPolygon } = await import('../../src/obstacles/spawner.js');
+  for (const circuit of [...CIRCUITS, SUPER_SPEEDWAY]) {
+    const m = new ObstacleManager({ zones: circuit.obstacleZones, rng: mulberry32(5) });
+    m.startRace(85);
+    const ts = m.obstacles.filter((o) => o.type === 'tornado');
+    assert.ok(ts.length > 0);
+    const start = ts.map((t) => [t.x, t.y]);
+    for (let i = 0; i < 600; i++) {
+      m.update(1 / 60, [], { loseControl() {} });
+      for (const t of ts) {
+        assert.ok(circuit.obstacleZones.some((z) => pointInPolygon(t.x, t.y, z.polygon)), `${circuit.id} tornado left zones`);
+      }
+    }
+    ts.forEach((t, i) => assert.ok(t.x !== start[i][0] || t.y !== start[i][1], `${circuit.id} tornado frozen`));
+  }
+});

@@ -53,11 +53,11 @@ test('zones of kind any are allowed; oil does not move', () => {
   assert.deepEqual([oil.x, oil.y], [50, 50]);
 });
 
-test('the tornado body (radius) stays inside the zone', () => {
+test('the tornado centre stays inside the zone', () => {
   const t = createObstacle(1, 'tornado', 50, 50);
   const rng = mulberry32(11);
   for (let i = 0; i < 5000; i++) {
     updateTornado(t, 1 / 60, zones, rng);
-    assert.ok(t.x - t.radius >= 0 && t.x + t.radius <= 100 && t.y - t.radius >= 0 && t.y + t.radius <= 100);
+    assert.ok(t.x >= 0 && t.x <= 100 && t.y >= 0 && t.y <= 100);
   }
 });

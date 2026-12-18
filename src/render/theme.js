@@ -94,4 +94,29 @@ export const theme = {
   gateOpenGuideColor: '#2bd67b',
   gatePulseSpeed: 6,
   gatePulseAmount: 0.3,
+
+  // Photoreal procedural textures (see textures.js).
+  textureSize: 256,
+  textureSeeds: { grass: 'tex-grass', asphalt: 'tex-asphalt', sand: 'tex-sand', gravel: 'tex-gravel', concrete: 'tex-concrete', wood: 'tex-wood', steel: 'tex-steel' },
+  // Flat colours used when no canvas is available.
+  textureFlat: { grass: '#2e9d57', asphalt: '#3b4252', sand: '#f0d9a0', gravel: '#9aa5b1', concrete: '#9a9da3', wood: '#b88a52', steel: '#aab2bd' },
+  // Light comes from the top-left; shadows fall to the bottom-right.
+  lightDirection: { x: -0.7, y: -0.7 },
+  shadowOffset: 4,
+  shadowBlur: 6,
+  grassStripeLight: 'rgba(255,255,200,0.07)',
+  grassStripeDark: 'rgba(0,30,10,0.10)',
+  wallShadow: 'rgba(0,0,0,0.38)',
+  wallHighlight: 'rgba(255,255,255,0.35)',
+  wallPaintAlpha: 0.75,
+  kerbShade: 'rgba(0,0,0,0.18)',
+  kerbHighlight: 'rgba(255,255,255,0.14)',
+  bridgeRailHighlight: 'rgba(255,255,255,0.6)',
+  bridgeRailShadow: 'rgba(0,0,0,0.45)',
+  startLineAlpha: 0.92,
+  startLineGrain: 0.1,
+  gateHighlight: 'rgba(255,255,255,0.45)',
+  gatePostHighlight: '#cfd4da',
+  gatePostShade: '#2a2d33',
+  gateLampCore: '#eafff2',
 };

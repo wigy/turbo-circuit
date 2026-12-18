@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { theme } from '../../src/render/theme.js';
 import { makeRng, grassLayout, drawBackground, layoutFor } from '../../src/render/decor.js';
 
 const seq = (seed) => { const r = makeRng(seed); return Array.from({ length: 5 }, r); };
@@ -22,4 +23,15 @@ test('layoutFor is memoised; drawBackground falls back to a plain fill without a
   const ctx = new Proxy({}, { get: (t, k) => (k === 'getTransform' ? undefined : (...a) => calls.push(k)), set: () => true });
   drawBackground(ctx, 960, 720, layoutFor('a', 960, 720));
   assert.deepEqual(calls, ['fillRect']);
+});
+test('paintLayout path uses textured grass and stripe overlays when a canvas exists', () => {
+  const fills = [];
+  const layer = { getContext: () => new Proxy({}, { get: (t, k) => (k === 'createPattern' ? undefined : () => {}), set: (t, k, v) => { if (k === 'fillStyle') fills.push(v); return true; } }) };
+  globalThis.document = { createElement: () => layer };
+  try {
+    const ctx = new Proxy({}, { get: (t, k) => (k === 'getTransform' ? undefined : () => {}), set: () => true });
+    drawBackground(ctx, 960, 720, layoutFor('textured', 960, 720));
+  } finally { delete globalThis.document; }
+  assert.equal(fills[0], theme.textureFlat.grass); // no createPattern: flat fallback
+  assert.ok(fills.includes(theme.grassStripeDark) && fills.includes(theme.grassStripeLight));
 });

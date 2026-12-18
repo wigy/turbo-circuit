@@ -26,12 +26,15 @@ test('gate draws differently open and closed', () => {
   assert.ok(!b.props.some(([k]) => k === 'shadowBlur'));
   assert.ok(b.calls.includes('lineTo'));
 });
-test('walls: two strokes per wall (dark base, dashed red)', () => {
+test('walls: shadow, concrete body, highlight and dashed paint strokes per wall', () => {
   const c = fakeCtx();
   const w = { points: [{ x: 0, y: 0 }, { x: 5, y: 5 }] };
   drawWalls(c, [w, w, w]);
-  assert.equal(c.calls.filter((x) => x === 'stroke').length, 6);
+  assert.equal(c.calls.filter((x) => x === 'stroke').length, 12); // shadow, body, highlight, dashes x 3 walls
   assert.equal(c.calls.filter((x) => x === 'setLineDash').length, 3);
+  const widths = c.props.filter(([k]) => k === 'lineWidth').map(([, v]) => v);
+  assert.ok(widths.includes(theme.wallBaseWidth));
+  assert.equal(c.calls.filter((x) => x === 'translate').length, 6); // shadow and highlight offsets
 });
 test('bridges: shadow and deck per bridge', () => {
   const c = fakeCtx();
@@ -57,9 +60,9 @@ test('bridges draw plank lines', () => {
 test('start line fills alternating squares', () => {
   const c = fakeCtx();
   drawStartLine(c, { a: { x: 0, y: 0 }, b: { x: 0, y: 60 } });
-  assert.equal(c.calls.filter((x) => x === 'fill').length, 2);
+  assert.equal(c.calls.filter((x) => x === 'fill').length, 3); // base, dark squares, grain
   // Dark squares: after the base quad, one quad per cell with (row + col) even; 2 rows x cols cells, half dark.
-  const moves = c.full.filter(([k]) => k === 'moveTo').slice(1).map(([, a]) => a);
+  const moves = c.full.filter(([k]) => k === 'moveTo').slice(1, -1).map(([, a]) => a);
   const rows = theme.startCheckRows;
   const cols = Math.round(60 / (theme.startLineWidth * 2 / rows));
   assert.equal(moves.length, Math.ceil(rows * cols / 2));
@@ -109,8 +112,8 @@ test('track: kerb and shadow skip the edge shared by adjacent asphalt quads', ()
   const q1 = [{ x: 0, y: 0 }, { x: 8, y: 0 }, { x: 8, y: 10 }, { x: 0, y: 10 }];
   const q2 = [{ x: 8, y: 0 }, { x: 16, y: 0 }, { x: 16, y: 10 }, { x: 8, y: 10 }];
   drawTrack(c, [{ type: 'asphalt', polygon: q1 }, { type: 'asphalt', polygon: q2 }]);
-  // Fill paths: 2 x 3 lineTo. Edge strokes: 6 outer edges x 3 passes (shadow, red, white); with the seam it would be 8 x 3.
-  assert.equal(c.calls.filter((x) => x === 'lineTo').length, 2 * 3 + 2 * 3 + 6 * 3); // + clip path
+  // Fill paths: 2 x 3 lineTo. Edge strokes: 6 outer edges x 5 passes (shadow, shade, red, white, highlight); with the seam it would be 8 x 5.
+  assert.equal(c.calls.filter((x) => x === 'lineTo').length, 2 * 3 + 2 * 3 + 6 * 5); // + clip path
 });
 
 test('track: kerb skips corridor edges that lie inside the road', () => {
